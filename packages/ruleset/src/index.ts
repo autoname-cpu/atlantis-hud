@@ -9,6 +9,16 @@ export {
   type SelfMobility
 } from "./data";
 export {
+  emptyGlossary,
+  highestSkillLevel,
+  parseGlossaryText,
+  skillAt,
+  type Glossary,
+  type ItemGlossaryEntry,
+  type ObjectGlossaryEntry,
+  type SkillGlossaryEntry
+} from "./glossaryData";
+export {
   parseMovementRules,
   RulesetScrapeError,
   type MovementPoints,
