@@ -554,16 +554,35 @@ export function MapCanvas({
    * hex because `click` never fires for the secondary button; the hex is worked out from the
    * pixel exactly as the fog rect's click handler does.
    */
+  /**
+   * The pixel-to-hex arithmetic both recentre gestures share: right-click's `onContextMenu` below,
+   * and the double-click added alongside it - see that handler's own comment for why a second
+   * gesture answers to the same action rather than to something else.
+   */
+  const centreOnPixel = (clientX: number, clientY: number, bounds: DOMRect) => {
+    const coordinate = coordinateAt(clientX - bounds.left, clientY - bounds.top, viewRef.current, level);
+    commit(centreOn(coordinate, viewRef.current, size.width, size.height, insets ?? NO_INSETS));
+  };
+
   const onContextMenu = (event: React.MouseEvent<SVGSVGElement>) => {
     event.preventDefault();
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const coordinate = coordinateAt(
-      event.clientX - bounds.left,
-      event.clientY - bounds.top,
-      viewRef.current,
-      level
-    );
-    commit(centreOn(coordinate, viewRef.current, size.width, size.height, insets ?? NO_INSETS));
+    centreOnPixel(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
+  };
+
+  /**
+   * Double-click is the other recentre gesture, requested alongside the right-click one rather
+   * than instead of it - a player who has learned one keeps it, and a trackpad user who finds
+   * right-click awkward gets the other. It answers to the same `centreOnPixel` right-click uses,
+   * so the two can never drift into recentring on different hexes for the same pointer position.
+   *
+   * The two clicks that make up a double-click already ran the ordinary single-click handler
+   * below (selecting the hex, twice, harmlessly) before the browser recognises the pair as a
+   * double-click at all - so double-clicking a hex both selects and recentres it, which reads as
+   * one combined gesture rather than two competing ones.
+   */
+  const onDoubleClick = (event: React.MouseEvent<SVGSVGElement>) => {
+    event.preventDefault();
+    centreOnPixel(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
   };
 
   const onPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
@@ -780,6 +799,7 @@ export function MapCanvas({
         className={`h-full w-full touch-none map-${band} map-theme-${theme.id}`}
         onPointerDown={onPointerDown}
         onContextMenu={onContextMenu}
+        onDoubleClick={onDoubleClick}
       >
         <defs>
           <pattern

@@ -177,6 +177,9 @@ importers:
       '@atlantis/core-client':
         specifier: workspace:*
         version: link:../core-client
+      '@atlantis/ruleset':
+        specifier: workspace:*
+        version: link:../ruleset
       '@codemirror/autocomplete':
         specifier: ^6.20.3
         version: 6.20.3

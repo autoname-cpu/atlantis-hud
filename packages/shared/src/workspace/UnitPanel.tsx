@@ -3,6 +3,7 @@ import type { HexNode } from "../hexMapModel";
 import { originalTooltip } from "../unitPreview";
 import { describeMen } from "../unitComposition";
 import { CollapsiblePanel } from "./CollapsiblePanel";
+import { GlossaryTerm } from "./GlossaryTerm";
 import { Absent, Field, Row, Section, StaleBanner } from "./primitives";
 
 const PREVIEW = 8;
@@ -101,7 +102,11 @@ export function UnitPanel({
           unit.skills.map((skill) => (
             <Row
               key={skill.tag}
-              label={`${skill.name} ${skill.tag}`}
+              label={
+                <GlossaryTerm kind="skill" tag={skill.tag} level={skill.level}>
+                  {`${skill.name} ${skill.tag}`}
+                </GlossaryTerm>
+              }
               value={`${skill.level} · ${skill.points}`}
             />
           ))
@@ -116,7 +121,11 @@ export function UnitPanel({
             {items.slice(0, PREVIEW).map((item) => (
               <Row
                 key={item.tag}
-                label={`${item.name} ${item.tag}`}
+                label={
+                  <GlossaryTerm kind="item" tag={item.tag}>
+                    {`${item.name} ${item.tag}`}
+                  </GlossaryTerm>
+                }
                 value={item.amount.toLocaleString()}
               />
             ))}

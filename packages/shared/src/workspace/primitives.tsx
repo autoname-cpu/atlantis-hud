@@ -89,7 +89,7 @@ export function Section({
 }
 
 /** A label and value on one line, with the value aligned right. */
-export function Row({ label, value }: { label: string; value: ReactNode }) {
+export function Row({ label, value }: { label: ReactNode; value: ReactNode }) {
   return (
     <div className="flex justify-between gap-3">
       <span>{label}</span>
