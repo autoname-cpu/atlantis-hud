@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "//scrape": "Named 'scrape' rather than 'fetch' because `pnpm fetch` is a builtin command that would shadow it.",
-    "scrape": "tsx src/cli.ts"
+    "scrape": "tsx src/cli.ts",
+    "glossary": "tsx src/glossaryCli.ts"
   }
 }
