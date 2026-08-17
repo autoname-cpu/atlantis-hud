@@ -361,3 +361,59 @@ export function commandWordOf(orderLine: string): string {
   return match ? match[1].toLowerCase() : "";
 }
 
+/**
+ * DECLARE is a faction-level order, not a unit one - the ruleset accepts it attached to any unit's
+ * block ("DECLARE 27 ALLY will declare the Ally attitude to faction 27"), so a player's own habit
+ * is to drop it wherever is convenient rather than in one consistent place. Reading it back means
+ * scanning the whole document rather than one unit, the same reason `longOrderOf` reads only one
+ * unit's own block but this cannot.
+ */
+const DECLARE_LINE = /^\s*@?\s*declare\s+(\S+)\s+(\S+)/iu;
+
+/** Every DECLARE line the document currently carries, faction id (or the literal `"default"`) to
+ *  the attitude word exactly as written - `factionDirectory.ts`'s `normaliseAttitude` is what
+ *  turns that into the fixed `Attitude` set; this function only reads the draft back verbatim. */
+export function declaredAttitudesInDraft(document: string): Map<string, string> {
+  const result = new Map<string, string>();
+  for (const rawLine of document.split("\n")) {
+    const line = rawLine.trim();
+    if (line.startsWith(";")) {
+      continue;
+    }
+    const match = DECLARE_LINE.exec(line);
+    if (match) {
+      const key = match[1].toLowerCase() === "default" ? "default" : match[1];
+      result.set(key, match[2]);
+    }
+  }
+  return result;
+}
+
+/**
+ * Writes one DECLARE line - for a specific faction id, or for `"default"` - replacing whatever the
+ * document already said for that exact target, wherever in the document it was said. The new line
+ * always lands in the first unit's own block: DECLARE works from any unit, so this just keeps
+ * every one of them in the same predictable spot rather than scattered as a player happens to add
+ * them by hand. A document with no units at all has nowhere to put it and is returned unchanged.
+ */
+export function writeDeclaredAttitude(document: string, target: string, attitude: string): string {
+  const blocks = findUnitBlocks(document);
+  if (blocks.length === 0) {
+    return document;
+  }
+  const command = target.toLowerCase() === "default" ? "declare default" : `declare ${target}`;
+
+  let working = document;
+  for (const block of blocks) {
+    const existing = readUnitOrders(working, block.unitId) ?? "";
+    working = writeUnitOrders(working, block.unitId, stripOrderCommandLines(existing, command));
+  }
+
+  const firstUnitId = blocks[0].unitId;
+  const firstExisting = readUnitOrders(working, firstUnitId) ?? "";
+  const line =
+    target.toLowerCase() === "default" ? `declare default ${attitude}` : `declare ${target} ${attitude}`;
+  const next = firstExisting.trim() ? `${firstExisting}\n${line}` : line;
+  return writeUnitOrders(working, firstUnitId, next);
+}
+

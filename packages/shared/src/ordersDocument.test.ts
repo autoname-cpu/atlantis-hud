@@ -4,6 +4,7 @@ import { MOVEMENT_ORDER_COMMANDS } from "@atlantis/core-client";
 import {
   commandsOnly,
   commandWordOf,
+  declaredAttitudesInDraft,
   findUnitBlocks,
   hasFactionHeader,
   isAutotaxingOrder,
@@ -17,6 +18,7 @@ import {
   stripUnitComments,
   withoutTrailingBlankLines,
   withUnitComments,
+  writeDeclaredAttitude,
   writeUnitOrders
 } from "./ordersDocument";
 
@@ -608,5 +610,100 @@ describe("stripOrderCommandLines", () => {
 
   it("is case-insensitive", () => {
     expect(stripOrderCommandLines("GUARD 1\n@claim 50", "guard")).toBe("@claim 50");
+  });
+});
+
+describe("declaredAttitudesInDraft", () => {
+  it("is empty for a document with no DECLARE line at all", () => {
+    expect(declaredAttitudesInDraft(DOCUMENT)).toEqual(new Map());
+  });
+
+  it("reads a per-faction DECLARE wherever in the document it sits", () => {
+    const withDeclare = DOCUMENT.replace("@claim 50", "@claim 50\ndeclare 23 Friendly");
+    expect(declaredAttitudesInDraft(withDeclare)).toEqual(new Map([["23", "Friendly"]]));
+  });
+
+  it("reads DECLARE DEFAULT under the literal key \"default\"", () => {
+    const withDefault = DOCUMENT.replace("@claim 50", "@claim 50\ndeclare default Unfriendly");
+    expect(declaredAttitudesInDraft(withDefault)).toEqual(new Map([["default", "Unfriendly"]]));
+  });
+
+  it("reads a repeated @DECLARE too", () => {
+    const withDeclare = DOCUMENT.replace("@claim 50", "@claim 50\n@declare 23 Ally");
+    expect(declaredAttitudesInDraft(withDeclare)).toEqual(new Map([["23", "Ally"]]));
+  });
+
+  it("collects DECLARE lines from more than one unit's block", () => {
+    const withBoth = DOCUMENT.replace("@claim 50", "@claim 50\ndeclare 23 Friendly").replace(
+      ";Drone (13401), behind.",
+      ";Drone (13401), behind.\ndeclare 2 Hostile"
+    );
+    expect(declaredAttitudesInDraft(withBoth)).toEqual(
+      new Map([
+        ["23", "Friendly"],
+        ["2", "Hostile"]
+      ])
+    );
+  });
+
+  it("ignores the game's own descriptive comments even if they mention declare", () => {
+    const withComment = DOCUMENT.replace(
+      ";Seven of Eight (18642), avoiding, behind, leader [LEAD].",
+      ";Seven of Eight (18642), avoiding, behind, leader [LEAD]. declare 23 Friendly"
+    );
+    expect(declaredAttitudesInDraft(withComment)).toEqual(new Map());
+  });
+});
+
+describe("writeDeclaredAttitude", () => {
+  it("adds a new DECLARE line to the first unit's own block", () => {
+    const written = writeDeclaredAttitude(DOCUMENT, "23", "Friendly");
+    expect(readUnitOrders(written, "18642")).toContain("declare 23 Friendly");
+  });
+
+  it("leaves the document unchanged in every other respect", () => {
+    const written = writeDeclaredAttitude(DOCUMENT, "23", "Friendly");
+    expect(readUnitOrders(written, "13401")).toBe(readUnitOrders(DOCUMENT, "13401"));
+    expect(hasFactionHeader(written)).toBe(true);
+  });
+
+  it("replaces rather than accumulates a second DECLARE for the same faction", () => {
+    const once = writeDeclaredAttitude(DOCUMENT, "23", "Friendly");
+    const twice = writeDeclaredAttitude(once, "23", "Hostile");
+    const commands = commandsOnly(readUnitOrders(twice, "18642") ?? "");
+    expect(commands.filter((line) => line.toLowerCase().startsWith("declare 23"))).toEqual([
+      "declare 23 Hostile"
+    ]);
+  });
+
+  it("does not touch a different faction's own DECLARE", () => {
+    const withTwo = writeDeclaredAttitude(
+      writeDeclaredAttitude(DOCUMENT, "23", "Friendly"),
+      "2",
+      "Hostile"
+    );
+    const commands = commandsOnly(readUnitOrders(withTwo, "18642") ?? "");
+    expect(commands).toContain("declare 23 Friendly");
+    expect(commands).toContain("declare 2 Hostile");
+  });
+
+  it("replaces a DECLARE even when it was previously written to a different unit", () => {
+    const misplaced = DOCUMENT.replace(
+      ";Drone (13401), behind.",
+      ";Drone (13401), behind.\ndeclare 23 Friendly"
+    );
+    const corrected = writeDeclaredAttitude(misplaced, "23", "Hostile");
+    expect(readUnitOrders(corrected, "13401")).not.toContain("declare 23");
+    expect(readUnitOrders(corrected, "18642")).toContain("declare 23 Hostile");
+  });
+
+  it("writes DECLARE DEFAULT under its own key, separate from any per-faction one", () => {
+    const written = writeDeclaredAttitude(DOCUMENT, "default", "Unfriendly");
+    expect(readUnitOrders(written, "18642")).toContain("declare default Unfriendly");
+  });
+
+  it("returns the document unchanged when there is no unit to attach the line to", () => {
+    const empty = '#atlantis 95 "secret"\n\n#end';
+    expect(writeDeclaredAttitude(empty, "23", "Friendly")).toBe(empty);
   });
 });

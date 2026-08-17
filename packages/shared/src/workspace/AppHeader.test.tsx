@@ -20,6 +20,7 @@ const draw = (overrides: Partial<Parameters<typeof AppHeader>[0]> = {}) =>
       mergedCount={0}
       mergedPanel={null}
       factionPanel={null}
+      factionsDirectoryPanel={null}
       status={null}
       messages={null}
       messagesPanel={null}

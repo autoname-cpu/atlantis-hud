@@ -24,9 +24,15 @@ import {
   unitsForHex,
   type HexMapModel
 } from "../hexMapModel";
+import {
+  buildFactionDirectory,
+  type Attitude,
+  type FactionDirectoryEntry
+} from "../factionDirectory";
 import { type TextFileSaver } from "../downloadFile";
 import {
   commandWordOf,
+  declaredAttitudesInDraft,
   isAutotaxingOrder,
   isLongOrderLine,
   longOrderOf,
@@ -34,6 +40,7 @@ import {
   stripLongOrderLines,
   stripMovementOrderLines,
   stripOrderCommandLines,
+  writeDeclaredAttitude,
   writeUnitOrders
 } from "../ordersDocument";
 import { isOrdersFile, routeOrdersImport, type PendingOrdersImport } from "../ordersImport";
@@ -116,6 +123,7 @@ import { OrdersImportSummaryDialog, type OrdersImportSummary } from "./OrdersImp
 import { ViewerFactionPrompt, type ViewerFactionOption } from "./ViewerFactionPrompt";
 import { GamePicker } from "./GamePicker";
 import { FactionPanel } from "./FactionPanel";
+import { FactionsDirectoryPanel } from "./FactionsDirectoryPanel";
 import { MergedFactionsPanel } from "./MergedFactionsPanel";
 import { LayerChips } from "./LayerChips";
 import { MapCanvas } from "./MapCanvas";
@@ -2171,11 +2179,6 @@ export function AppShell({
   );
 
   /**
-   * Appends one line to a unit's order block without disturbing whatever it already has - the
-   * right-click menu's ordinary case, as opposed to `applyRoute`'s replace-the-movement-lines one.
-   * `unitId` rather than the selected unit throughout: a right-click targets whichever row it
-   * landed on, which the orders panel need not currently be showing.
-   */
   /**
    * Appends one line to a unit's order block, first dropping whatever the new line should
    * replace: every existing month-long order if the new line is itself one (`isLongOrderLine` -
@@ -2200,6 +2203,43 @@ export function AppShell({
           : stripOrderCommandLines(existing, commandWordOf(orderLine));
         const next = base.trim() ? `${base}\n${orderLine}` : orderLine;
         const written = writeUnitOrders(document, unitId, next);
+        writer.markDirty(game, draftKey, written);
+        return written;
+      });
+    },
+    [game, draftKey, writer, writeOrdersDocument]
+  );
+
+   * Every faction the report or a queued DECLARE has named, with the attitude currently in force
+   * for each - the Factions panel's whole source of truth, and (via `factionAttitudes` below) what
+   * colours the units table's Faction column.
+   */
+  const factionDirectory = useMemo<FactionDirectoryEntry[]>(() => {
+    if (!parsed) {
+      return [];
+    }
+    return buildFactionDirectory(
+      parsed.header.attitudes,
+      parsed.regions,
+      declaredAttitudesInDraft(ordersDocument)
+    );
+  }, [parsed, ordersDocument]);
+
+  /** Faction id to its current attitude, for a cell that just wants the answer for one faction
+   *  without scanning the whole directory - the units table's Faction column reads this. */
+  const factionAttitudes = useMemo<Map<string, Attitude>>(
+    () => new Map(factionDirectory.map((entry) => [entry.id, entry.attitude])),
+    [factionDirectory]
+  );
+
+  /** Writes (or replaces) one DECLARE line - see `writeDeclaredAttitude`'s own doc comment for
+   *  where in the document it lands and why. `factionId` is a real id, or the literal `"default"`
+   *  for a changed default attitude - the Factions panel does not currently expose the latter, but
+   *  the plumbing accepts it since `writeDeclaredAttitude` already does. */
+  const setFactionAttitude = useCallback(
+    (factionId: string, attitude: Attitude) => {
+      writeOrdersDocument("external", (document) => {
+        const written = writeDeclaredAttitude(document, factionId, attitude);
         writer.markDirty(game, draftKey, written);
         return written;
       });
@@ -2769,6 +2809,13 @@ export function AppShell({
             onDismiss={() => closePopover("faction")}
           />
         }
+        factionsDirectoryPanel={
+          <FactionsDirectoryPanel
+            entries={factionDirectory}
+            onSetAttitude={setFactionAttitude}
+            onDismiss={() => closePopover("factions")}
+          />
+        }
         status={status}
         messages={messages}
         messagesPanel={
@@ -3085,6 +3132,7 @@ export function AppShell({
               preview={hexPreview}
               getLongOrder={getLongOrder}
               onOrderMenu={openOrderMenu}
+              factionAttitudes={factionAttitudes}
             />
           </div>
         </div>

@@ -30,6 +30,7 @@ import {
   type UnitColumn
 } from "../unitTable";
 import { changeFor, mergePreview, originalTooltip, type PreviewedUnit } from "../unitPreview";
+import { ATTITUDE_COLORS, type Attitude } from "../factionDirectory";
 import { HOVER_DELAY_MS, type Point } from "../unitTooltip";
 import { useSettingsStore } from "../settingsStore";
 import { useWorkspaceStore } from "../workspaceStore";
@@ -62,7 +63,8 @@ export function UnitTableDock({
   hex,
   preview = null,
   getLongOrder,
-  onOrderMenu
+  onOrderMenu,
+  factionAttitudes
 }: {
   hex: HexNode | null;
   /** The hex's slice of the orders preview, so rows show the coming month. */
@@ -73,6 +75,11 @@ export function UnitTableDock({
   /** Right-click on one of this faction's own units - opens the contextual order menu. Absent
    *  entirely disables the gesture, which the row still shows as an ordinary context menu for. */
   onOrderMenu?: (unit: ReportUnit, at: Point) => void;
+  /** Faction id to the attitude currently declared toward it - see `factionDirectory.ts`. Colours
+   *  the Faction column the same way the Factions panel colours its own rows, so the two never
+   *  disagree about what a colour means. Absent for a foreign unit whose faction this build has
+   *  not resolved an attitude for at all (a concealed faction, or one seen nowhere else yet). */
+  factionAttitudes?: ReadonlyMap<string, Attitude>;
 }) {
   const selectedUnitId = useWorkspaceStore((state) => state.selectedUnitId);
   const selectUnit = useWorkspaceStore((state) => state.selectUnit);
@@ -446,6 +453,7 @@ export function UnitTableDock({
                   getLongOrder={getLongOrder}
                   order={order}
                   onOrderMenu={onOrderMenu}
+                  factionAttitudes={factionAttitudes}
                 />
               ))}
               <Spacer rows={visible.length - end} rowHeight={rowHeight} />
@@ -644,7 +652,8 @@ function UnitRow({
   onPointerGone,
   getLongOrder,
   order,
-  onOrderMenu
+  onOrderMenu,
+  factionAttitudes
 }: {
   unit: PreviewedUnit;
   index: number;
@@ -664,6 +673,7 @@ function UnitRow({
   /** The live column order, so the row draws its cells in the same sequence the header does. */
   order: ColumnOrder;
   onOrderMenu?: (unit: ReportUnit, at: Point) => void;
+  factionAttitudes?: ReadonlyMap<string, Attitude>;
 }) {
   const skills = unit.skills.map((skill) => `${skill.tag} ${skill.level}`).join(", ");
   const items = unit.items.map((item) => `${item.amount} ${item.tag}`).join(", ");
@@ -738,7 +748,19 @@ function UnitRow({
     ),
     faction: (
       <Td className="truncate">
-        {unit.factionName ? `${unit.factionName} (${unit.factionId})` : "—"}
+        {unit.factionName ? (
+          <span
+            style={
+              !unit.own && unit.factionId && factionAttitudes?.has(unit.factionId)
+                ? { color: ATTITUDE_COLORS[factionAttitudes.get(unit.factionId) as Attitude] }
+                : undefined
+            }
+          >
+            {unit.factionName} ({unit.factionId})
+          </span>
+        ) : (
+          "—"
+        )}
       </Td>
     ),
     // A tilde marks a count the parser guessed at; the unit panel spells out why. A count the

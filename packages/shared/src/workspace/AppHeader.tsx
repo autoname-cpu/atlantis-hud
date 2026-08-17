@@ -29,6 +29,7 @@ export type HeaderPopoverId =
   | "turns"
   | "merged"
   | "faction"
+  | "factions"
   | "messages"
   | "problems"
   | "trade"
@@ -71,6 +72,10 @@ type AppHeaderProps = {
   mergedPanel: ReactNode;
   /** The panel itself, rendered under the faction name when it is open. */
   factionPanel: ReactNode;
+  /** The Factions directory panel - every faction met so far, sortable, with an editable attitude
+   *  per row. A separate chip from the faction one above: that one is about your own faction, this
+   *  one is about everyone else's. */
+  factionsDirectoryPanel: ReactNode;
   status: StatusLine | null;
   /** The loaded turn's errors and events, or null when no turn is loaded. */
   messages: TurnMessages | null;
@@ -171,6 +176,7 @@ export function AppHeader({
   mergedCount,
   mergedPanel,
   factionPanel,
+  factionsDirectoryPanel,
   status,
   messages,
   messagesPanel,
@@ -335,6 +341,31 @@ export function AppHeader({
               className="text-ink hover:text-brass"
             >
               {factionLabel}
+              <span aria-hidden className="ml-1 text-ink-dim">
+                ▾
+              </span>
+            </button>
+          </ChipPopover>
+          {/*
+            Every other faction ever met, not just this one's own status - its own chip, since it
+            answers a different question ("who is out there, and how do I feel about them") from
+            the faction chip's ("whose eyes am I looking through").
+          */}
+          <ChipPopover
+            open={openPopover === "factions"}
+            onDismiss={close}
+            panel={factionsDirectoryPanel}
+            className="ml-1.5"
+          >
+            <button
+              type="button"
+              data-testid="factions-chip"
+              aria-haspopup="dialog"
+              aria-expanded={openPopover === "factions"}
+              onClick={() => toggle("factions")}
+              className="text-ink-dim hover:text-brass"
+            >
+              Factions
               <span aria-hidden className="ml-1 text-ink-dim">
                 ▾
               </span>
