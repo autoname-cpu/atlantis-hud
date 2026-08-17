@@ -54,7 +54,7 @@ export function FactionsDirectoryPanel({
         ) : (
           <table className="w-full border-collapse">
             <thead>
-              <tr className="text-[10px] uppercase tracking-[0.06em] text-ink-soft">
+              <tr className="text-pane-sm uppercase tracking-[0.06em] text-ink-soft">
                 <SortHeader label="Faction" column="name" sortKey={sortKey} onSort={setSortKey} />
                 <SortHeader label="#" column="id" sortKey={sortKey} onSort={setSortKey} />
                 <SortHeader label="Attitude" column="attitude" sortKey={sortKey} onSort={setSortKey} />

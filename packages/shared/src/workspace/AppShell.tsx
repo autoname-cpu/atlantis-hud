@@ -29,14 +29,10 @@ import {
 } from "../factionDirectory";
 import { type TextFileSaver } from "../downloadFile";
 import {
-  commandWordOf,
   declaredAttitudesInDraft,
-  isAutotaxingOrder,
-  isLongOrderLine,
   longOrderOf,
   readUnitOrders,
   stripMovementOrderLines,
-  stripOrderCommandLines,
   writeDeclaredAttitude,
   writeUnitOrders
 } from "../ordersDocument";
