@@ -2248,15 +2248,6 @@ export function AppShell({
     [orderMenu, appendOrderToUnit, selectUnit, armPlanner]
   );
 
-  /** A unit's current month-long order, read straight from the live document - the units table's
-   *  Long order column's source of truth. `useCallback` rather than a precomputed map: only the
-   *  units on screen are ever asked about, and `ordersDocument` already changes on every edit
-   *  that could move the answer. */
-  const getLongOrder = useCallback(
-    (unitId: string) => longOrderOf(readUnitOrders(ordersDocument, unitId) ?? ""),
-    [ordersDocument]
-  );
-
   /**
    * The autosave: five seconds after the last keystroke, and thirty at the outside.
    *
