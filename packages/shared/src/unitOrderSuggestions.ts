@@ -36,15 +36,69 @@ export function producibleTags(glossary: Glossary, skillTag: string, atLevel: nu
   return [...tags];
 }
 
-/** Fixed orders that make sense for any unit, regardless of skills or where it stands. */
+/** Fixed orders every unit can always attempt: WORK needs nothing ("All units may WORK, regardless
+ *  of skills or faction type" - règles.txt), and cancelling a flag should never be blocked by
+ *  whatever made the flag stop making sense to keep. */
 const ALWAYS: OrderSuggestion[] = [
   { kind: "insert", id: "work", label: "Work", order: "work" },
-  { kind: "insert", id: "tax", label: "Tax", order: "tax" },
-  { kind: "insert", id: "entertain", label: "Entertain", order: "entertain" },
-  { kind: "insert", id: "guard-on", label: "Guard the hex", order: "guard 1" },
   { kind: "insert", id: "guard-off", label: "Stop guarding", order: "guard 0" },
-  { kind: "insert", id: "autotax", label: "Tax automatically", order: "autotax 1" }
+  { kind: "insert", id: "autotax-off", label: "Stop taxing automatically", order: "autotax 0" }
 ];
+
+function hasSkillAtLeast(unit: ReportUnit, tag: string, level: number): boolean {
+  return unit.skills.some((skill) => skill.tag === tag && skill.level >= level);
+}
+
+/**
+ * Whether a weapon-shaped item's own glossary text calls it one - "This is a slashing weapon...",
+ * "This is a ranged armor-piercing weapon...". Matches the `PRODUCE ... [TAG]` approach elsewhere
+ * in this file: read the answer out of the game's own prose rather than a hand-kept list of tags
+ * that would drift the moment a new weapon appeared in a future ruleset update.
+ */
+const WEAPON_MENTION = /is an? [a-z][a-z-]*(?:\s+[a-z][a-z-]*)*\s*weapon\b/i;
+
+/**
+ * Whether a unit could plausibly TAX, per the rules verbatim: "A unit may TAX if it has Combat
+ * skill of at least level 1, has a weapon and the appropriate skill to use it, has a mount and
+ * sufficient skill to ride it in combat or is a mage who knows a spell which damages enemies."
+ * ("Only units which are able to tax may be on guard" extends the identical condition to GUARD.)
+ *
+ * Only the first two of those four are checked - a mount capable in combat and a damaging spell
+ * are not reliably distinguishable from an ordinary mount or an ordinary spell with the data this
+ * module has, so a unit that qualifies only through one of those two is not currently offered TAX
+ * or GUARD. Under-suggesting is the safer failure here: better to leave a real option off the menu
+ * than to suggest one the unit cannot actually carry out.
+ */
+function isCombatReady(unit: ReportUnit, glossary: Glossary): boolean {
+  if (hasSkillAtLeast(unit, "COMB", 1)) {
+    return true;
+  }
+  return unit.items.some((item) => {
+    const entry = glossary.items[item.tag];
+    return entry ? WEAPON_MENTION.test(entry.text) : false;
+  });
+}
+
+/** ENTERTAIN, TAX, GUARD 1 and AUTOTAX 1, each offered only when this unit could actually carry
+ *  the order out - see `isCombatReady`'s own doc comment for TAX and GUARD's shared condition, and
+ *  "Units with the Entertainment skill can use it to earn money" (règles.txt) for ENTERTAIN's. */
+function conditionalSuggestions(
+  unit: ReportUnit,
+  glossary: Glossary
+): Extract<OrderSuggestion, { kind: "insert" }>[] {
+  const suggestions: Extract<OrderSuggestion, { kind: "insert" }>[] = [];
+  if (hasSkillAtLeast(unit, "ENTE", 1)) {
+    suggestions.push({ kind: "insert", id: "entertain", label: "Entertain", order: "entertain" });
+  }
+  if (isCombatReady(unit, glossary)) {
+    suggestions.push(
+      { kind: "insert", id: "tax", label: "Tax", order: "tax" },
+      { kind: "insert", id: "guard-on", label: "Guard the hex", order: "guard 1" },
+      { kind: "insert", id: "autotax-on", label: "Tax automatically", order: "autotax 1" }
+    );
+  }
+  return suggestions;
+}
 
 /**
  * Every skill worth offering to study: one already begun (continuing needs no prerequisite
@@ -113,5 +167,11 @@ export function suggestOrdersFor(
   // Set iteration order shifts with what happened to be inserted first.
   produceSuggestions.sort((left, right) => left.label.localeCompare(right.label));
 
-  return [...ALWAYS, ...produceSuggestions, { kind: "plan-move" }, ...studySuggestions(unit, glossary)];
+  return [
+    ...ALWAYS,
+    ...conditionalSuggestions(unit, glossary),
+    ...produceSuggestions,
+    { kind: "plan-move" },
+    ...studySuggestions(unit, glossary)
+  ];
 }

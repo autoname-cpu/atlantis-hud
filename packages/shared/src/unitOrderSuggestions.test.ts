@@ -50,18 +50,11 @@ describe("producibleTags", () => {
 });
 
 describe("suggestOrdersFor", () => {
-  it("always offers the same fixed set of unconditional orders", () => {
-    const unit = aReportUnit({ skills: [] });
+  it("offers only Work and the two cancel-a-flag orders to a unit with nothing else going for it", () => {
+    const unit = aReportUnit({ skills: [], items: [] });
     const suggestions = suggestOrdersFor(unit, null, emptyGlossary());
     const labels = suggestions.filter((s) => s.kind === "insert").map((s) => s.label);
-    expect(labels).toEqual([
-      "Work",
-      "Tax",
-      "Entertain",
-      "Guard the hex",
-      "Stop guarding",
-      "Tax automatically"
-    ]);
+    expect(labels).toEqual(["Work", "Stop guarding", "Stop taxing automatically"]);
   });
 
   it("always includes a move-planning entry, after the always-on orders", () => {
@@ -172,6 +165,77 @@ const skillGlossary: Glossary = {
     ]
   }
 };
+
+const combatGlossary: Glossary = {
+  ...emptyGlossary(),
+  items: {
+    SWOR: { tag: "SWOR", name: "sword", text: "This is a slashing weapon and each attack deals 1." },
+    GRAI: { tag: "GRAI", name: "grain", text: "A trade resource, not a weapon at all." }
+  }
+};
+
+function insertLabels(unit: ReturnType<typeof aReportUnit>, glossary: Glossary = emptyGlossary()) {
+  return suggestOrdersFor(unit, null, glossary)
+    .filter((s): s is Extract<typeof s, { kind: "insert" }> => s.kind === "insert")
+    .map((s) => s.label);
+}
+
+describe("Entertain, gated on the Entertainment skill", () => {
+  it("is withheld from a unit with no Entertainment skill", () => {
+    const unit = aReportUnit({ skills: [] });
+    expect(insertLabels(unit)).not.toContain("Entertain");
+  });
+
+  it("is offered once the unit has Entertainment at level 1", () => {
+    const unit = aReportUnit({
+      skills: [{ tag: "ENTE", name: "entertainment", level: 1, points: 10 }]
+    });
+    expect(insertLabels(unit)).toContain("Entertain");
+  });
+});
+
+describe("Tax, Guard and Autotax, gated on being combat-ready", () => {
+  it("are withheld from a unit with neither Combat nor a weapon", () => {
+    const unit = aReportUnit({ skills: [], items: [] });
+    const labels = insertLabels(unit, combatGlossary);
+    expect(labels).not.toContain("Tax");
+    expect(labels).not.toContain("Guard the hex");
+    expect(labels).not.toContain("Tax automatically");
+  });
+
+  it("are offered once the unit has Combat at level 1", () => {
+    const unit = aReportUnit({ skills: [{ tag: "COMB", name: "combat", level: 1, points: 10 }] });
+    const labels = insertLabels(unit, combatGlossary);
+    expect(labels).toContain("Tax");
+    expect(labels).toContain("Guard the hex");
+    expect(labels).toContain("Tax automatically");
+  });
+
+  it("are offered to a unit carrying a weapon even with no Combat skill at all", () => {
+    const unit = aReportUnit({
+      skills: [],
+      items: [{ amount: 1, name: "sword", tag: "SWOR" }]
+    });
+    expect(insertLabels(unit, combatGlossary)).toContain("Tax");
+  });
+
+  it("are not offered for an item the glossary does not call a weapon", () => {
+    const unit = aReportUnit({ skills: [], items: [{ amount: 40, name: "grain", tag: "GRAI" }] });
+    expect(insertLabels(unit, combatGlossary)).not.toContain("Tax");
+  });
+
+  it("are not offered for an item the glossary has never heard of", () => {
+    const unit = aReportUnit({ skills: [], items: [{ amount: 1, name: "mystery", tag: "MYST" }] });
+    expect(insertLabels(unit, combatGlossary)).not.toContain("Tax");
+  });
+
+  it("Stop guarding and Stop taxing automatically are offered regardless", () => {
+    const unit = aReportUnit({ skills: [], items: [] });
+    const labels = insertLabels(unit, combatGlossary);
+    expect(labels).toContain("Stop guarding");
+    expect(labels).toContain("Stop taxing automatically");
+  });
+});
 
 describe("suggestOrdersFor's study suggestions", () => {
   it("offers a Foundation skill the unit does not have, since it has no prerequisite", () => {
