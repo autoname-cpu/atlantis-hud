@@ -2,6 +2,8 @@ import { useState } from "react";
 import {
   ATTITUDES,
   ATTITUDE_COLORS,
+  DEFAULT_ATTITUDE_HINT,
+  DEFAULT_ATTITUDE_ID,
   sortFactionDirectory,
   type Attitude,
   type FactionDirectoryEntry,
@@ -12,7 +14,7 @@ import { POPOVER_BODY_MAX_H } from "./primitives";
 
 /**
  * Every faction the report or a queued DECLARE has ever named, sortable by name, id or attitude,
- * each with a small coloured control to change what is declared toward it.
+ * each row coloured by its own attitude and carrying a control to change it.
  *
  * A popover off its own header chip, the same shape `FactionPanel` already uses for the account's
  * own status - but this one is about everyone else: who is out there, and what you have told the
@@ -31,7 +33,7 @@ export function FactionsDirectoryPanel({
   const sorted = sortFactionDirectory(entries, sortKey);
 
   return (
-    <PopoverFrame testId="factions-panel" label="Factions" align="left" width="w-96">
+    <PopoverFrame testId="factions-panel" label="Factions" align="left" width="w-[28rem]">
       <div className="flex items-center gap-2 border-b border-edge px-2 py-1.5">
         <span className="text-ink">Factions met</span>
         <span className="text-ink-dim">({entries.length})</span>
@@ -60,9 +62,18 @@ export function FactionsDirectoryPanel({
             </thead>
             <tbody>
               {sorted.map((entry) => (
-                <tr key={entry.id} className="border-t border-edge/60">
-                  <td className="truncate px-2 py-1 text-ink">{entry.name}</td>
-                  <td className="px-2 py-1 text-ink-dim tabular-nums">{entry.id}</td>
+                <tr
+                  key={entry.id}
+                  className="border-t border-edge/60"
+                  style={{ color: ATTITUDE_COLORS[entry.attitude] }}
+                >
+                  <td
+                    className="px-2 py-1"
+                    title={entry.id === DEFAULT_ATTITUDE_ID ? DEFAULT_ATTITUDE_HINT : undefined}
+                  >
+                    {entry.name}
+                  </td>
+                  <td className="px-2 py-1 tabular-nums">{entry.id}</td>
                   <td className="px-2 py-1">
                     <AttitudeSelect
                       value={entry.attitude}

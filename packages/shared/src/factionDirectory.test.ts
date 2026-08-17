@@ -82,7 +82,7 @@ describe("buildFactionDirectory", () => {
     const directory = buildFactionDirectory(attitudes, []);
     expect(directory[0]).toEqual({
       id: DEFAULT_ATTITUDE_ID,
-      name: "Default (unlisted factions, and anyone unidentified)",
+      name: "Default",
       attitude: "Neutral"
     });
   });

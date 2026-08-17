@@ -50,12 +50,21 @@ describe("FactionsDirectoryPanel markup", () => {
   });
 
   it("gives the default entry a select too, since it is always editable", () => {
-    const withDefault = [
-      ...entries,
-      { id: "default", name: "Default (unlisted factions, and anyone unidentified)", attitude: "Neutral" as const }
-    ];
+    const withDefault = [...entries, { id: "default", name: "Default", attitude: "Neutral" as const }];
     const html = markup({ entries: withDefault });
-    expect(html).toContain("Default (unlisted factions, and anyone unidentified)");
+    expect(html).toContain(">Default<");
     expect([...html.matchAll(/<select/g)]).toHaveLength(3);
+  });
+
+  it("explains the default row with a tooltip rather than a long visible name", () => {
+    const withDefault = [...entries, { id: "default", name: "Default", attitude: "Neutral" as const }];
+    const html = markup({ entries: withDefault });
+    expect(html).toContain("Applies to any faction not individually listed here");
+  });
+
+  it("colours the whole row, not just the attitude control", () => {
+    const html = markup();
+    // Both rows' <tr> elements carry an inline colour, one per attitude.
+    expect([...html.matchAll(/<tr[^>]*style="color:[^"]+"/g)]).toHaveLength(2);
   });
 });
