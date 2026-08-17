@@ -61,7 +61,8 @@ const COLUMNS = UNIT_COLUMNS.length;
 export function UnitTableDock({
   hex,
   preview = null,
-  getLongOrder
+  getLongOrder,
+  onOrderMenu
 }: {
   hex: HexNode | null;
   /** The hex's slice of the orders preview, so rows show the coming month. */
@@ -69,6 +70,9 @@ export function UnitTableDock({
   /** This unit's own current month-long order, for the Long order column - see `UnitRow`'s own
    *  doc comment on the prop of the same name. */
   getLongOrder?: (unitId: string) => string | null;
+  /** Right-click on one of this faction's own units - opens the contextual order menu. Absent
+   *  entirely disables the gesture, which the row still shows as an ordinary context menu for. */
+  onOrderMenu?: (unit: ReportUnit, at: Point) => void;
 }) {
   const selectedUnitId = useWorkspaceStore((state) => state.selectedUnitId);
   const selectUnit = useWorkspaceStore((state) => state.selectUnit);
@@ -441,6 +445,7 @@ export function UnitTableDock({
                   onPointerGone={forgetHover}
                   getLongOrder={getLongOrder}
                   order={order}
+                  onOrderMenu={onOrderMenu}
                 />
               ))}
               <Spacer rows={visible.length - end} rowHeight={rowHeight} />
@@ -638,7 +643,8 @@ function UnitRow({
   onPointerAt,
   onPointerGone,
   getLongOrder,
-  order
+  order,
+  onOrderMenu
 }: {
   unit: PreviewedUnit;
   index: number;
@@ -657,6 +663,7 @@ function UnitRow({
   getLongOrder?: (unitId: string) => string | null;
   /** The live column order, so the row draws its cells in the same sequence the header does. */
   order: ColumnOrder;
+  onOrderMenu?: (unit: ReportUnit, at: Point) => void;
 }) {
   const skills = unit.skills.map((skill) => `${skill.tag} ${skill.level}`).join(", ");
   const items = unit.items.map((item) => `${item.amount} ${item.tag}`).join(", ");
@@ -781,6 +788,17 @@ function UnitRow({
         }
       }}
       onPointerLeave={onPointerGone}
+      // Own units only: a right-click on somebody else's cannot write orders for it, so the menu
+      // does not open at all rather than opening empty - the browser's own context menu still
+      // does, unlike every other pointer gesture on this row.
+      onContextMenu={
+        unit.own && onOrderMenu
+          ? (event) => {
+              event.preventDefault();
+              onOrderMenu(unit, { x: event.clientX, y: event.clientY });
+            }
+          : undefined
+      }
       // Only the selected row is in the tab order, so Tab reaches the table once rather than
       // stopping at every unit on screen; the arrow keys move from there.
       tabIndex={selected ? 0 : -1}

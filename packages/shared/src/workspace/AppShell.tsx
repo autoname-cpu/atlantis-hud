@@ -10,6 +10,8 @@ import type {
   MoveOrderTraceResponse,
   OrdersPreviewResponse,
   RegionPreview,
+  ReportRegion,
+  ReportUnit,
   RoutePlanResponse,
   TradeRoute
 } from "@atlantis/core-client";
@@ -131,6 +133,10 @@ import { loadSavedView, saveMapView } from "./mapViewportStorage";
 import type { MapViewState } from "./mapViewState";
 import { getMapTheme } from "./mapThemes";
 import { OrdersPanel } from "./OrdersPanel";
+import { UnitOrderMenu } from "./UnitOrderMenu";
+import { loadGlossary, type Glossary } from "../glossaryClient";
+import { suggestOrdersFor, type OrderSuggestion } from "../unitOrderSuggestions";
+import type { Point } from "../unitTooltip";
 import type { OrdersEditorHandle } from "./OrdersEditor";
 import { CommandPalette } from "./CommandPalette";
 import { ShortcutHelp } from "./ShortcutHelp";
@@ -371,6 +377,13 @@ export function AppShell({
   // game picker is: it is a panel that is open for a moment, not a preference.
   const [battlesOpen, setBattlesOpen] = useState(false);
   const [selectedBattleIndex, setSelectedBattleIndex] = useState(0);
+  /**
+   * The right-click order menu on a unit row: which unit, at what point, and the glossary its
+   * suggestions are drawn from - loaded on first open and cached from then on by `loadGlossary`
+   * itself, so this is just where the result lands once it does.
+   */
+  const [orderMenu, setOrderMenu] = useState<{ unit: ReportUnit; at: Point } | null>(null);
+  const [orderMenuGlossary, setOrderMenuGlossary] = useState<Glossary | null>(null);
   const [messagesTab, setMessagesTab] = useState<TurnMessagesTab>("errors");
   // A report from another faction, parsed and waiting for the player to say what to do with it,
   // and whose reports have already been folded into the turn on screen.
@@ -2028,6 +2041,19 @@ export function AppShell({
     return hexPreview.units.find((previewed) => previewed.unit.unitId === unit.unitId) ?? null;
   }, [unit, hexPreview]);
 
+  /**
+   * The selected hex's own region, as the last report described it - not `hexPreview`, which is
+   * the same hex after pending orders are applied. What a unit could newly start producing there
+   * depends on what the region is already known to yield, not on a draft that has not been sent
+   * anywhere to change it yet - see `unitOrderSuggestions.ts`.
+   */
+  const currentRegion = useMemo<ReportRegion | null>(() => {
+    if (!hex || !parsed) {
+      return null;
+    }
+    return parsed.regions.find((region) => region.regionId === hex.regionId) ?? null;
+  }, [hex, parsed]);
+
   /** The faction and turn the document in front of the player belongs to. */
   const draftKey = useMemo(() => draftKeyFor(parsed), [parsed]);
 
@@ -2137,6 +2163,57 @@ export function AppShell({
   const getLongOrder = useCallback(
     (unitId: string) => longOrderOf(readUnitOrders(ordersDocument, unitId) ?? ""),
     [ordersDocument]
+  );
+
+  /**
+   * Appends one line to a unit's order block without disturbing whatever it already has - the
+   * right-click menu's ordinary case, as opposed to `applyRoute`'s replace-the-movement-lines one.
+   * `unitId` rather than the selected unit throughout: a right-click targets whichever row it
+   * landed on, which the orders panel need not currently be showing.
+   */
+  const appendOrderToUnit = useCallback(
+    (unitId: string, orderLine: string) => {
+      const existing = readUnitOrders(ordersDocument, unitId) ?? "";
+      const next = existing.trim() ? `${existing}\n${orderLine}` : orderLine;
+      onOrdersChange(unitId, next);
+    },
+    [ordersDocument, onOrdersChange]
+  );
+
+  /** Opens the right-click order menu, fetching the glossary its suggestions read from if this is
+   *  the first time anything in the session has asked for it - `loadGlossary` caches the result,
+   *  so every later right-click reuses the one request. */
+  const openOrderMenu = useCallback((target: ReportUnit, at: Point) => {
+    setOrderMenu({ unit: target, at });
+    loadGlossary()
+      .then(setOrderMenuGlossary)
+      .catch(() => setOrderMenuGlossary(null));
+  }, []);
+
+  /** What a chosen suggestion means: an ordinary order is appended to that unit's block; the
+   *  other two hand off to machinery that already exists rather than duplicating it - the
+   *  planner for movement (`armPlanner`), a plain prompt for a skill name to study. */
+  const chooseOrderSuggestion = useCallback(
+    (suggestion: OrderSuggestion) => {
+      if (!orderMenu) {
+        return;
+      }
+      const { unit: target } = orderMenu;
+      if (suggestion.kind === "insert") {
+        appendOrderToUnit(target.unitId, suggestion.order);
+        return;
+      }
+      if (suggestion.kind === "plan-move") {
+        selectUnit(target.unitId);
+        armPlanner();
+        return;
+      }
+      const skill = window.prompt(`Study which skill, for ${target.name}?`);
+      if (skill && skill.trim()) {
+        appendOrderToUnit(target.unitId, `study "${skill.trim()}"`);
+      }
+    },
+    [orderMenu, appendOrderToUnit, selectUnit, armPlanner]
   );
 
   /**
@@ -2971,10 +3048,24 @@ export function AppShell({
             style={unitsSlotStyle(collapsed, unitsHeightRem) ?? undefined}
             data-map-overlay="bottom"
           >
-            <UnitTableDock hex={hex} preview={hexPreview} getLongOrder={getLongOrder} />
+            <UnitTableDock
+              hex={hex}
+              preview={hexPreview}
+              getLongOrder={getLongOrder}
+              onOrderMenu={openOrderMenu}
+            />
           </div>
         </div>
       </div>
+      {orderMenu && orderMenuGlossary ? (
+        <UnitOrderMenu
+          unitLabel={`${orderMenu.unit.name} (${orderMenu.unit.unitId})`}
+          suggestions={suggestOrdersFor(orderMenu.unit, currentRegion, orderMenuGlossary)}
+          at={orderMenu.at}
+          onSelect={chooseOrderSuggestion}
+          onDismiss={() => setOrderMenu(null)}
+        />
+      ) : null}
       {exportOpen ? (
         <MapExportDialog
           hexes={model.hexes}
