@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   ATTITUDES,
   buildFactionDirectory,
+  DEFAULT_ATTITUDE_ID,
   normaliseAttitude,
   sortFactionDirectory,
   type FactionDirectoryEntry
@@ -71,25 +72,25 @@ describe("buildFactionDirectory", () => {
     expect(directory.filter((entry) => entry.id === "95")).toHaveLength(1);
   });
 
-  it("adds one Unknown entry for a unit whose faction is concealed entirely", () => {
+  it("excludes a unit whose faction is concealed entirely - it has no id to list under", () => {
     const region = aReportRegion({ units: [aReportUnit({ own: false, factionId: null })] });
     const directory = buildFactionDirectory(null, [region]);
-    expect(directory).toEqual([{ id: "−", name: "Unknown (concealed)", attitude: null }]);
+    expect(directory.filter((entry) => entry.id !== DEFAULT_ATTITUDE_ID)).toEqual([]);
   });
 
-  it("adds only one Unknown entry no matter how many concealed units are seen", () => {
-    const region = aReportRegion({
-      units: [
-        aReportUnit({ own: false, factionId: null }),
-        aReportUnit({ own: false, factionId: null })
-      ]
+  it("always carries the default attitude as its own first entry", () => {
+    const directory = buildFactionDirectory(attitudes, []);
+    expect(directory[0]).toEqual({
+      id: DEFAULT_ATTITUDE_ID,
+      name: "Default (unlisted factions, and anyone unidentified)",
+      attitude: "Neutral"
     });
-    expect(buildFactionDirectory(null, [region])).toHaveLength(1);
   });
 
-  it("does not add an Unknown entry when nothing is concealed", () => {
-    const directory = buildFactionDirectory(null, []);
-    expect(directory.find((entry) => entry.attitude === null)).toBeUndefined();
+  it("reads the default entry's own attitude from the report's own default", () => {
+    const withDefault: DeclaredAttitudes = { ...attitudes, defaultAttitude: "Unfriendly" };
+    const directory = buildFactionDirectory(withDefault, []);
+    expect(directory[0].attitude).toBe("Unfriendly");
   });
 
   it("a queued draft attitude overrides the report's own declared one", () => {
@@ -98,13 +99,14 @@ describe("buildFactionDirectory", () => {
     expect(directory).toContainEqual({ id: "23", name: "The Elf", attitude: "Hostile" });
   });
 
-  it("a queued default override changes the fallback for an undeclared faction", () => {
+  it("a queued default override changes both the default row and the fallback for an undeclared faction", () => {
     const region = aReportRegion({
       units: [aReportUnit({ own: false, factionId: "95", factionName: "Borg TNG" })]
     });
-    const draft = new Map([["default", "Unfriendly"]]);
+    const draft = new Map([[DEFAULT_ATTITUDE_ID, "Unfriendly"]]);
     const directory = buildFactionDirectory(attitudes, [region], draft);
     expect(directory).toContainEqual({ id: "95", name: "Borg TNG", attitude: "Unfriendly" });
+    expect(directory[0].attitude).toBe("Unfriendly");
   });
 
   it("lists a faction named only in a draft DECLARE, met nowhere else yet", () => {
@@ -164,25 +166,31 @@ describe("sortFactionDirectory", () => {
     expect(entries).toEqual(original);
   });
 
-  it("puts the unclassifiable Unknown entry last when sorting by attitude", () => {
-    const withUnknown = [...entries, { id: "−", name: "Unknown (concealed)", attitude: null }];
-    const sorted = sortFactionDirectory(withUnknown, "attitude");
-    expect(sorted.at(-1)).toEqual({ id: "−", name: "Unknown (concealed)", attitude: null });
+  it("sorts the default entry by its own attitude like any other row", () => {
+    const withDefault = [
+      ...entries,
+      { id: DEFAULT_ATTITUDE_ID, name: "Default", attitude: "Ally" as const }
+    ];
+    const sorted = sortFactionDirectory(withDefault, "attitude");
+    expect(sorted.at(-1)?.id).toBe(DEFAULT_ATTITUDE_ID);
   });
 
-  it("puts the Unknown entry last when sorting by id too, since it has no number", () => {
-    const withUnknown = [...entries, { id: "−", name: "Unknown (concealed)", attitude: null }];
-    const sorted = sortFactionDirectory(withUnknown, "id");
-    expect(sorted.at(-1)?.id).toBe("−");
+  it("puts the default entry last when sorting by id, since its id is not a number", () => {
+    const withDefault = [
+      ...entries,
+      { id: DEFAULT_ATTITUDE_ID, name: "Default", attitude: "Neutral" as const }
+    ];
+    const sorted = sortFactionDirectory(withDefault, "id");
+    expect(sorted.at(-1)?.id).toBe(DEFAULT_ATTITUDE_ID);
   });
 
-  it("still sorts an Unknown entry by name when that is the chosen column", () => {
-    const withUnknown: FactionDirectoryEntry[] = [
-      { id: "−", name: "Aaa unknown", attitude: null },
+  it("still sorts the default entry by name when that is the chosen column", () => {
+    const withDefault: FactionDirectoryEntry[] = [
+      { id: DEFAULT_ATTITUDE_ID, name: "Aaa default", attitude: "Neutral" },
       { id: "9", name: "Zzz", attitude: "Neutral" }
     ];
-    expect(sortFactionDirectory(withUnknown, "name").map((e) => e.name)).toEqual([
-      "Aaa unknown",
+    expect(sortFactionDirectory(withDefault, "name").map((e) => e.name)).toEqual([
+      "Aaa default",
       "Zzz"
     ]);
   });

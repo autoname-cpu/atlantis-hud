@@ -2228,12 +2228,7 @@ export function AppShell({
   /** Faction id to its current attitude, for a cell that just wants the answer for one faction
    *  without scanning the whole directory - the units table's Faction column reads this. */
   const factionAttitudes = useMemo<Map<string, Attitude>>(
-    () =>
-      new Map(
-        factionDirectory
-          .filter((entry): entry is FactionDirectoryEntry & { attitude: Attitude } => entry.attitude !== null)
-          .map((entry) => [entry.id, entry.attitude])
-      ),
+    () => new Map(factionDirectory.map((entry) => [entry.id, entry.attitude])),
     [factionDirectory]
   );
 

@@ -49,11 +49,13 @@ describe("FactionsDirectoryPanel markup", () => {
     expect(html).toContain(">Attitude<");
   });
 
-  it("shows a plain dash, not a select, for a faction with no known attitude", () => {
-    const withUnknown = [...entries, { id: "−", name: "Unknown (concealed)", attitude: null }];
-    const html = markup({ entries: withUnknown });
-    expect(html).toContain("Unknown (concealed)");
-    // A dash cell has no <select> of its own - only the two identified rows' selects exist.
-    expect([...html.matchAll(/<select/g)]).toHaveLength(2);
+  it("gives the default entry a select too, since it is always editable", () => {
+    const withDefault = [
+      ...entries,
+      { id: "default", name: "Default (unlisted factions, and anyone unidentified)", attitude: "Neutral" as const }
+    ];
+    const html = markup({ entries: withDefault });
+    expect(html).toContain("Default (unlisted factions, and anyone unidentified)");
+    expect([...html.matchAll(/<select/g)]).toHaveLength(3);
   });
 });
