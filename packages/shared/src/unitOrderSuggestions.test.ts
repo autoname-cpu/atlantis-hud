@@ -64,11 +64,10 @@ describe("suggestOrdersFor", () => {
     ]);
   });
 
-  it("always ends with a move-planning entry and a study entry", () => {
+  it("always includes a move-planning entry, after the always-on orders", () => {
     const unit = aReportUnit({ skills: [] });
     const suggestions = suggestOrdersFor(unit, null, emptyGlossary());
-    expect(suggestions.at(-2)).toEqual({ kind: "plan-move" });
-    expect(suggestions.at(-1)).toEqual({ kind: "study" });
+    expect(suggestions).toContainEqual({ kind: "plan-move" });
   });
 
   it("suggests producing something only when the unit's skill and the region's products agree", () => {
@@ -150,4 +149,74 @@ describe("suggestOrdersFor", () => {
     ).length;
     expect(produceCount).toBe(1);
   });
+});
+
+const skillGlossary: Glossary = {
+  ...emptyGlossary(),
+  skills: {
+    FORC: [{ tag: "FORC", name: "force", level: 1, text: "A Foundation skill." }],
+    PATT: [{ tag: "PATT", name: "pattern", level: 1, text: "A Foundation skill." }],
+    SPIR: [{ tag: "SPIR", name: "spirit", level: 1, text: "A Foundation skill." }],
+    GATE: [
+      {
+        tag: "GATE",
+        name: "gate lore",
+        level: 1,
+        text: "This skill requires pattern [PATT] 1 and spirit [SPIR] 1 to begin to study."
+      },
+      { tag: "GATE", name: "gate lore", level: 2, text: "No skill report." }
+    ],
+    MINI: [
+      { tag: "MINI", name: "mining", level: 1, text: "PRODUCE iron [IRON]." },
+      { tag: "MINI", name: "mining", level: 5, text: "PRODUCE mithril [MITH]." }
+    ]
+  }
+};
+
+describe("suggestOrdersFor's study suggestions", () => {
+  it("offers a Foundation skill the unit does not have, since it has no prerequisite", () => {
+    const unit = aReportUnit({ skills: [] });
+    const labels = studyLabels(unit);
+    expect(labels).toContain("Study force");
+  });
+
+  it("withholds a skill whose prerequisites are not yet met", () => {
+    const unit = aReportUnit({ skills: [] });
+    expect(studyLabels(unit)).not.toContain("Study gate lore");
+  });
+
+  it("offers a skill once its prerequisites are met", () => {
+    const unit = aReportUnit({
+      skills: [
+        { tag: "PATT", name: "pattern", level: 1, points: 10 },
+        { tag: "SPIR", name: "spirit", level: 1, points: 10 }
+      ]
+    });
+    expect(studyLabels(unit)).toContain("Study gate lore");
+  });
+
+  it("offers a skill missing only one of its two prerequisites not at all", () => {
+    const unit = aReportUnit({ skills: [{ tag: "PATT", name: "pattern", level: 1, points: 10 }] });
+    expect(studyLabels(unit)).not.toContain("Study gate lore");
+  });
+
+  it("keeps offering a skill already begun, needing no prerequisite recheck", () => {
+    // Continuing mining past level 1 does not require re-meeting whatever got the unit to
+    // level 1 in the first place - only starting a skill from nothing does.
+    const unit = aReportUnit({ skills: [{ tag: "MINI", name: "mining", level: 1, points: 10 }] });
+    expect(studyLabels(unit)).toContain("Study mining");
+  });
+
+  it("stops offering a skill this glossary's text has nothing further to teach for", () => {
+    // The fixture's mining tops out at level 5 - a unit already there has nothing left to study.
+    const unit = aReportUnit({ skills: [{ tag: "MINI", name: "mining", level: 5, points: 10 }] });
+    expect(studyLabels(unit)).not.toContain("Study mining");
+  });
+
+  function studyLabels(unit: ReturnType<typeof aReportUnit>): string[] {
+    return suggestOrdersFor(unit, null, skillGlossary)
+      .filter((s): s is Extract<typeof s, { kind: "insert" }> => s.kind === "insert")
+      .map((s) => s.label)
+      .filter((label) => label.startsWith("Study"));
+  }
 });

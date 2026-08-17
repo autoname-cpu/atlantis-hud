@@ -13,10 +13,12 @@ export {
   highestSkillLevel,
   parseGlossaryText,
   skillAt,
+  skillPrerequisites,
   type Glossary,
   type ItemGlossaryEntry,
   type ObjectGlossaryEntry,
-  type SkillGlossaryEntry
+  type SkillGlossaryEntry,
+  type SkillPrerequisite
 } from "./glossaryData";
 export {
   parseMovementRules,

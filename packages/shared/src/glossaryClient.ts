@@ -10,10 +10,12 @@ import {
   emptyGlossary,
   highestSkillLevel,
   skillAt,
+  skillPrerequisites,
   type Glossary,
   type ItemGlossaryEntry,
   type ObjectGlossaryEntry,
-  type SkillGlossaryEntry
+  type SkillGlossaryEntry,
+  type SkillPrerequisite
 } from "@atlantis/ruleset";
 
 export const GLOSSARY_URL = "/glossary.json";
@@ -52,8 +54,10 @@ export {
   emptyGlossary,
   highestSkillLevel,
   skillAt,
+  skillPrerequisites,
   type Glossary,
   type ItemGlossaryEntry,
   type ObjectGlossaryEntry,
-  type SkillGlossaryEntry
+  type SkillGlossaryEntry,
+  type SkillPrerequisite
 };

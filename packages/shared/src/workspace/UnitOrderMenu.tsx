@@ -71,7 +71,7 @@ export function UnitOrderMenu({
         top: placed?.top ?? at.y,
         visibility: placed ? "visible" : "hidden"
       }}
-      className="fixed z-50 w-56 overflow-hidden rounded-md border border-edge bg-panel-raised py-1 text-[11.5px] text-ink shadow-lg"
+      className="fixed z-50 max-h-[70vh] w-56 overflow-y-auto overflow-x-hidden rounded-md border border-edge bg-panel-raised py-1 text-[11.5px] text-ink shadow-lg"
     >
       <p className="m-0 truncate border-b border-edge px-3 pb-1.5 pt-0.5 text-[10.5px] uppercase tracking-[0.04em] text-ink-dim">
         {unitLabel}
@@ -89,12 +89,7 @@ function itemKey(suggestion: OrderSuggestion): string {
 }
 
 function MenuItem({ suggestion, onClick }: { suggestion: OrderSuggestion; onClick: () => void }) {
-  const label =
-    suggestion.kind === "insert"
-      ? suggestion.label
-      : suggestion.kind === "plan-move"
-        ? "Plan a move…"
-        : "Study…";
+  const label = suggestion.kind === "insert" ? suggestion.label : "Plan a move…";
   return (
     <button
       type="button"

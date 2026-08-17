@@ -6,6 +6,7 @@ import {
   highestSkillLevel,
   parseGlossaryText,
   skillAt,
+  skillPrerequisites,
   type Glossary
 } from "./glossaryData";
 
@@ -152,5 +153,118 @@ describe("skillAt", () => {
 
   it("returns null for a tag the glossary never saw", () => {
     expect(skillAt(glossary, "GHOST", 1)).toBeNull();
+  });
+});
+
+describe("skillPrerequisites against the fixture", () => {
+  const glossary = parseGlossaryText(GLOSSARY_TXT);
+
+  it("is empty for a Foundation skill, which the text never says a prerequisite for", () => {
+    expect(skillPrerequisites(glossary, "SPIR")).toEqual([]);
+  });
+
+  it("reads a two-skill prerequisite off gate lore's own text", () => {
+    expect(skillPrerequisites(glossary, "GATE")).toEqual([
+      { tag: "PATT", level: 1 },
+      { tag: "SPIR", level: 1 }
+    ]);
+  });
+
+  it("is empty for a tag the glossary never saw", () => {
+    expect(skillPrerequisites(glossary, "GHOST")).toEqual([]);
+  });
+});
+
+describe("skillPrerequisites", () => {
+  it("reads a single prerequisite", () => {
+    const glossary: Glossary = {
+      ...emptyGlossary(),
+      skills: {
+        SUSK: [
+          {
+            tag: "SUSK",
+            name: "summon skeletons",
+            level: 1,
+            text: "This skill requires necromancy [NECR] 1 to begin to study."
+          }
+        ]
+      }
+    };
+    expect(skillPrerequisites(glossary, "SUSK")).toEqual([{ tag: "NECR", level: 1 }]);
+  });
+
+  it("reads three prerequisites joined by \"and\"", () => {
+    const glossary: Glossary = {
+      ...emptyGlossary(),
+      skills: {
+        TEST: [
+          {
+            tag: "TEST",
+            name: "test",
+            level: 1,
+            text:
+              "This skill requires force [FORC] 1, pattern [PATT] 1 and spirit [SPIR] 1 " +
+              "to begin to study."
+          }
+        ]
+      }
+    };
+    expect(skillPrerequisites(glossary, "TEST")).toEqual([
+      { tag: "FORC", level: 1 },
+      { tag: "PATT", level: 1 },
+      { tag: "SPIR", level: 1 }
+    ]);
+  });
+
+  it("reads a prerequisite level above 1", () => {
+    const glossary: Glossary = {
+      ...emptyGlossary(),
+      skills: {
+        RAIS: [
+          {
+            tag: "RAIS",
+            name: "raise undead",
+            level: 1,
+            text: "This skill requires summon skeletons [SUSK] 3 to begin to study."
+          }
+        ]
+      }
+    };
+    expect(skillPrerequisites(glossary, "RAIS")).toEqual([{ tag: "SUSK", level: 3 }]);
+  });
+
+  it("does not mistake an unrelated sentence containing \"requires\" for a prerequisite clause", () => {
+    const glossary: Glossary = {
+      ...emptyGlossary(),
+      skills: {
+        COMB: [
+          {
+            tag: "COMB",
+            name: "combat",
+            level: 1,
+            text: "This spell require any order to use; it is used automatically."
+          }
+        ]
+      }
+    };
+    expect(skillPrerequisites(glossary, "COMB")).toEqual([]);
+  });
+
+  it("checks every level for the clause rather than assuming it sits on level 1", () => {
+    const glossary: Glossary = {
+      ...emptyGlossary(),
+      skills: {
+        ODD: [
+          { tag: "ODD", name: "odd", level: 1, text: "No skill report." },
+          {
+            tag: "ODD",
+            name: "odd",
+            level: 2,
+            text: "This skill requires force [FORC] 2 to begin to study."
+          }
+        ]
+      }
+    };
+    expect(skillPrerequisites(glossary, "ODD")).toEqual([{ tag: "FORC", level: 2 }]);
   });
 });

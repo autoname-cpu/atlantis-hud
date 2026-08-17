@@ -8,12 +8,11 @@
  */
 
 import type { ReportRegion, ReportUnit } from "@atlantis/core-client";
-import type { Glossary } from "@atlantis/ruleset";
+import { highestSkillLevel, skillPrerequisites, type Glossary } from "@atlantis/ruleset";
 
 export type OrderSuggestion =
   | { kind: "insert"; id: string; label: string; order: string }
-  | { kind: "plan-move" }
-  | { kind: "study" };
+  | { kind: "plan-move" };
 
 /**
  * Finds every item tag a skill's own glossary text says it can PRODUCE, at or below a level - the
@@ -46,6 +45,37 @@ const ALWAYS: OrderSuggestion[] = [
   { kind: "insert", id: "guard-off", label: "Stop guarding", order: "guard 0" },
   { kind: "insert", id: "autotax", label: "Tax automatically", order: "autotax 1" }
 ];
+
+/**
+ * Every skill worth offering to study: one already begun (continuing needs no prerequisite
+ * recheck - only starting does), or one not yet begun whose prerequisites this unit's own skills
+ * already satisfy. A skill this glossary's text shows no level above what the unit already has is
+ * left off entirely - there is nothing further this text says it teaches.
+ */
+function studySuggestions(unit: ReportUnit, glossary: Glossary): Extract<OrderSuggestion, { kind: "insert" }>[] {
+  const known = new Map(unit.skills.map((skill) => [skill.tag, skill.level]));
+  const suggestions: Extract<OrderSuggestion, { kind: "insert" }>[] = [];
+
+  for (const tag of Object.keys(glossary.skills)) {
+    const current = known.get(tag) ?? 0;
+    const ceiling = highestSkillLevel(glossary, tag) ?? 0;
+    if (current >= ceiling) {
+      continue;
+    }
+    if (current === 0) {
+      const prerequisites = skillPrerequisites(glossary, tag);
+      const met = prerequisites.every((req) => (known.get(req.tag) ?? 0) >= req.level);
+      if (!met) {
+        continue;
+      }
+    }
+    const name = glossary.skills[tag][0]?.name ?? tag;
+    suggestions.push({ kind: "insert", id: `study-${tag}`, label: `Study ${name}`, order: `study "${name}"` });
+  }
+
+  suggestions.sort((left, right) => left.label.localeCompare(right.label));
+  return suggestions;
+}
 
 /**
  * The menu's full contents for one unit standing in one region.
@@ -83,5 +113,5 @@ export function suggestOrdersFor(
   // Set iteration order shifts with what happened to be inserted first.
   produceSuggestions.sort((left, right) => left.label.localeCompare(right.label));
 
-  return [...ALWAYS, ...produceSuggestions, { kind: "plan-move" }, { kind: "study" }];
+  return [...ALWAYS, ...produceSuggestions, { kind: "plan-move" }, ...studySuggestions(unit, glossary)];
 }
