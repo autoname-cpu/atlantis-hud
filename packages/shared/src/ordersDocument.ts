@@ -314,3 +314,28 @@ export function isAutotaxingOrder(orders: string): boolean {
   return commandsOnly(orders).some((line) => AUTOTAX_ON_LINE.test(line));
 }
 
+/**
+ * A unit's orders with every existing line for one specific command removed - GUARD and AUTOTAX's
+ * own equivalent of `stripLongOrderLines`: neither is month-long, so that function does not touch
+ * either, but both are still a single flag with two states, not something that accumulates. Choose
+ * "Guard the hex" twice, or "Guard the hex" and then "Stop guarding", and the second choice should
+ * replace the first, not sit alongside a line that already says the opposite. `command` is matched
+ * case-insensitively and whether or not it carries the repeat flag, the same as every other
+ * order-line pattern in this file.
+ */
+export function stripOrderCommandLines(orders: string, command: string): string {
+  const pattern = new RegExp(`^\\s*@?\\s*${command}\\b`, "iu");
+  return orders
+    .split("\n")
+    .filter((line) => !pattern.test(line))
+    .join("\n")
+    .trim();
+}
+
+/** The order word a line opens with, `@`-repeated or not - what `stripOrderCommandLines` needs to
+ *  know which lines are "the same order" as the one about to be written. */
+export function commandWordOf(orderLine: string): string {
+  const match = /^\s*@?\s*(\w+)/u.exec(orderLine);
+  return match ? match[1].toLowerCase() : "";
+}
+
