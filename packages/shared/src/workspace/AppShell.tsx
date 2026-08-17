@@ -22,11 +22,22 @@ import {
   unitsForHex,
   type HexMapModel
 } from "../hexMapModel";
+import {
+  buildFactionDirectory,
+  type Attitude,
+  type FactionDirectoryEntry
+} from "../factionDirectory";
 import { type TextFileSaver } from "../downloadFile";
 import {
+  commandWordOf,
+  declaredAttitudesInDraft,
+  isAutotaxingOrder,
+  isLongOrderLine,
   longOrderOf,
   readUnitOrders,
   stripMovementOrderLines,
+  stripOrderCommandLines,
+  writeDeclaredAttitude,
   writeUnitOrders
 } from "../ordersDocument";
 import { isOrdersFile, routeOrdersImport, type PendingOrdersImport } from "../ordersImport";
@@ -109,6 +120,7 @@ import { OrdersImportSummaryDialog, type OrdersImportSummary } from "./OrdersImp
 import { ViewerFactionPrompt, type ViewerFactionOption } from "./ViewerFactionPrompt";
 import { GamePicker } from "./GamePicker";
 import { FactionPanel } from "./FactionPanel";
+import { FactionsDirectoryPanel } from "./FactionsDirectoryPanel";
 import { MergedFactionsPanel } from "./MergedFactionsPanel";
 import { LayerChips } from "./LayerChips";
 import { MapCanvas } from "./MapCanvas";
@@ -2140,6 +2152,44 @@ export function AppShell({
   );
 
   /**
+   * Every faction the report or a queued DECLARE has named, with the attitude currently in force
+   * for each - the Factions panel's whole source of truth, and (via `factionAttitudes` below) what
+   * colours the units table's Faction column.
+   */
+  const factionDirectory = useMemo<FactionDirectoryEntry[]>(() => {
+    if (!parsed) {
+      return [];
+    }
+    return buildFactionDirectory(
+      parsed.header.attitudes,
+      parsed.regions,
+      declaredAttitudesInDraft(ordersDocument)
+    );
+  }, [parsed, ordersDocument]);
+
+  /** Faction id to its current attitude, for a cell that just wants the answer for one faction
+   *  without scanning the whole directory - the units table's Faction column reads this. */
+  const factionAttitudes = useMemo<Map<string, Attitude>>(
+    () => new Map(factionDirectory.map((entry) => [entry.id, entry.attitude])),
+    [factionDirectory]
+  );
+
+  /** Writes (or replaces) one DECLARE line - see `writeDeclaredAttitude`'s own doc comment for
+   *  where in the document it lands and why. `factionId` is a real id, or the literal `"default"`
+   *  for a changed default attitude - the Factions panel does not currently expose the latter, but
+   *  the plumbing accepts it since `writeDeclaredAttitude` already does. */
+  const setFactionAttitude = useCallback(
+    (factionId: string, attitude: Attitude) => {
+      writeOrdersDocument("external", (document) => {
+        const written = writeDeclaredAttitude(document, factionId, attitude);
+        writer.markDirty(game, draftKey, written);
+        return written;
+      });
+    },
+    [game, draftKey, writer, writeOrdersDocument]
+  );
+
+  /**
    * The autosave: five seconds after the last keystroke, and thirty at the outside.
    *
    * The idle timer re-arms on every edit, which is what keeps a sentence from being written a
@@ -2660,6 +2710,13 @@ export function AppShell({
             onDismiss={() => closePopover("faction")}
           />
         }
+        factionsDirectoryPanel={
+          <FactionsDirectoryPanel
+            entries={factionDirectory}
+            onSetAttitude={setFactionAttitude}
+            onDismiss={() => closePopover("factions")}
+          />
+        }
         status={status}
         messages={messages}
         messagesPanel={
@@ -2971,7 +3028,12 @@ export function AppShell({
             style={unitsSlotStyle(collapsed, unitsHeightRem) ?? undefined}
             data-map-overlay="bottom"
           >
-            <UnitTableDock hex={hex} preview={hexPreview} getLongOrder={getLongOrder} />
+            <UnitTableDock
+              hex={hex}
+              preview={hexPreview}
+              getLongOrder={getLongOrder}
+              factionAttitudes={factionAttitudes}
+            />
           </div>
         </div>
       </div>

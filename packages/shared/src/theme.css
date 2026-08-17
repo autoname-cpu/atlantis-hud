@@ -94,6 +94,19 @@
   --color-settlement: #f0e2bd;
 
   /*
+    The Factions panel and the units table's own Faction column share this palette - the ruleset's
+    five declared attitudes, worst to best: red through orange, gold and green, to blue. A purpose-
+    built set rather than reusing --color-danger/-warn/-ok/-select: those already carry other
+    meanings elsewhere (a validation error, a stale value, a success state, the active selection),
+    and an attitude is none of those - it deserves not to be read as one by coincidence.
+  */
+  --color-attitude-hostile: #d94f4f;
+  --color-attitude-unfriendly: #d97f3c;
+  --color-attitude-neutral: #d9b23c;
+  --color-attitude-friendly: #4caf7d;
+  --color-attitude-ally: #4f8fd9;
+
+  /*
     A manual hex note's pin and tag (ah-o1t.3): warm paper yellow, distinct from every terrain and
     mark colour above so a note never reads as game state. Reads on the dark ground and on
     parchment alike, so both themes carry the same value.
@@ -190,6 +203,13 @@
   --color-unit-own: #1c7fae;
   --color-unit-foreign: #c05252;
   --color-settlement: #8a6d3b;
+
+  /* Same five, darkened for a light ground - see the dark block's own doc comment. */
+  --color-attitude-hostile: #b8433f;
+  --color-attitude-unfriendly: #b8672e;
+  --color-attitude-neutral: #a8862c;
+  --color-attitude-friendly: #2f8c5c;
+  --color-attitude-ally: #2470a8;
 
   /* Same paper yellow as the dark theme: it reads on parchment as well as on the dark ground. */
   --color-note: #f2d27a;

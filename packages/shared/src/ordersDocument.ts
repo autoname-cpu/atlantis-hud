@@ -301,3 +301,97 @@ export function longOrderOf(orders: string): string | null {
   return commandsOnly(orders).find((line) => LONG_ORDER_LINE.test(line)) ?? null;
 }
 
+/**
+ * Whether a unit's current orders turn autotax on - AUTOTAX 1, `@`-repeated or not. Nothing on a
+ * `ReportUnit` says this: unlike GUARD, which the server reports back as `onGuard`, autotax is
+ * never described in a unit's report line, only echoed in the orders template if it was written
+ * with the repeat flag - see `unitOrderSuggestions.ts`'s own note on why this has to be read from
+ * the draft rather than the report.
+ */
+const AUTOTAX_ON_LINE = /^\s*@?\s*autotax\s+1\b/iu;
+
+export function isAutotaxingOrder(orders: string): boolean {
+  return commandsOnly(orders).some((line) => AUTOTAX_ON_LINE.test(line));
+}
+
+/**
+ * A unit's orders with every existing line for one specific command removed - GUARD and AUTOTAX's
+ * own equivalent of `stripLongOrderLines`: neither is month-long, so that function does not touch
+ * either, but both are still a single flag with two states, not something that accumulates. Choose
+ * "Guard the hex" twice, or "Guard the hex" and then "Stop guarding", and the second choice should
+ * replace the first, not sit alongside a line that already says the opposite. `command` is matched
+ * case-insensitively and whether or not it carries the repeat flag, the same as every other
+ * order-line pattern in this file.
+ */
+export function stripOrderCommandLines(orders: string, command: string): string {
+  const pattern = new RegExp(`^\\s*@?\\s*${command}\\b`, "iu");
+  return orders
+    .split("\n")
+    .filter((line) => !pattern.test(line))
+    .join("\n")
+    .trim();
+}
+
+/** The order word a line opens with, `@`-repeated or not - what `stripOrderCommandLines` needs to
+ *  know which lines are "the same order" as the one about to be written. */
+export function commandWordOf(orderLine: string): string {
+  const match = /^\s*@?\s*(\w+)/u.exec(orderLine);
+  return match ? match[1].toLowerCase() : "";
+}
+
+/**
+ * DECLARE is a faction-level order, not a unit one - the ruleset accepts it attached to any unit's
+ * block ("DECLARE 27 ALLY will declare the Ally attitude to faction 27"), so a player's own habit
+ * is to drop it wherever is convenient rather than in one consistent place. Reading it back means
+ * scanning the whole document rather than one unit, the same reason `longOrderOf` reads only one
+ * unit's own block but this cannot.
+ */
+const DECLARE_LINE = /^\s*@?\s*declare\s+(\S+)\s+(\S+)/iu;
+
+/** Every DECLARE line the document currently carries, faction id (or the literal `"default"`) to
+ *  the attitude word exactly as written - `factionDirectory.ts`'s `normaliseAttitude` is what
+ *  turns that into the fixed `Attitude` set; this function only reads the draft back verbatim. */
+export function declaredAttitudesInDraft(document: string): Map<string, string> {
+  const result = new Map<string, string>();
+  for (const rawLine of document.split("\n")) {
+    const line = rawLine.trim();
+    if (line.startsWith(";")) {
+      continue;
+    }
+    const match = DECLARE_LINE.exec(line);
+    if (match) {
+      const key = match[1].toLowerCase() === "default" ? "default" : match[1];
+      result.set(key, match[2]);
+    }
+  }
+  return result;
+}
+
+/**
+ * Writes one DECLARE line - for a specific faction id, or for `"default"` - replacing whatever the
+ * document already said for that exact target, wherever in the document it was said. The new line
+ * always lands in the first unit's own block: DECLARE works from any unit, so this just keeps
+ * every one of them in the same predictable spot rather than scattered as a player happens to add
+ * them by hand. A document with no units at all has nowhere to put it and is returned unchanged.
+ */
+export function writeDeclaredAttitude(document: string, target: string, attitude: string): string {
+  const blocks = findUnitBlocks(document);
+  if (blocks.length === 0) {
+    return document;
+  }
+  const command = target.toLowerCase() === "default" ? "declare default" : `declare ${target}`;
+
+  let working = document;
+  for (const block of blocks) {
+    const existing = readUnitOrders(working, block.unitId) ?? "";
+    working = writeUnitOrders(working, block.unitId, stripOrderCommandLines(existing, command));
+  }
+
+  const firstUnitId = blocks[0].unitId;
+  const firstExisting = readUnitOrders(working, firstUnitId) ?? "";
+  const line =
+    target.toLowerCase() === "default" ? `declare default ${attitude}` : `declare ${target} ${attitude}`;
+  const next = firstExisting.trim() ? `${firstExisting}\n${line}` : line;
+  return writeUnitOrders(working, firstUnitId, next);
+}
+
