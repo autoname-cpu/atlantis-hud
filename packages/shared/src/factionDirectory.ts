@@ -50,6 +50,11 @@ export type FactionDirectoryEntry = {
  *  one; see `buildFactionDirectory`'s own doc comment for why this row exists at all. */
 export const DEFAULT_ATTITUDE_ID = "default";
 
+/** Explains the default row's own name ("Default") is deliberately short so the row reads at a
+ *  glance; the full reasoning goes here instead, for wherever the panel wants a tooltip. */
+export const DEFAULT_ATTITUDE_HINT =
+  "Applies to any faction not individually listed here, and to anyone whose faction cannot be identified at all.";
+
 /**
  * Builds the directory: one entry per faction id the report or the attitude block has ever named,
  * each with the attitude currently in force for it - and always, first, the account's own default
@@ -111,7 +116,7 @@ export function buildFactionDirectory(
   const entries: FactionDirectoryEntry[] = [
     {
       id: DEFAULT_ATTITUDE_ID,
-      name: "Default (unlisted factions, and anyone unidentified)",
+      name: "Default",
       attitude: fallback
     }
   ];

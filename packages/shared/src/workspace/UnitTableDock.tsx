@@ -689,17 +689,17 @@ function UnitRow({
   const departing = unit.previewStatus === "departing";
   const longOrder = unit.own ? (getLongOrder?.(unit.unitId) ?? null) : null;
 
-  // The colour a foreign unit's Id and Faction cells share: this faction's currently declared
-  // attitude, from the exact same lookup and tokens the Factions panel itself uses, so the two can
-  // never disagree about what a colour means. Own units get the plain bright "ink" token instead -
-  // white is not itself a token (it would not adapt to the light theme), and this is what the
-  // token system's own brightest step already reads as. A unit whose faction is concealed (no
-  // factionId at all - a lair's own guardian, say) gets neither: there is nothing to look up.
-  const factionColorClass = unit.own ? "text-ink" : unit.factionId ? undefined : "text-unit-foreign/70";
+  // The whole row's colour, for a foreign unit: this faction's currently declared attitude, from
+  // the exact same lookup and tokens the Factions panel itself uses, so the two can never disagree
+  // about what a colour means. Own units need nothing extra - the row's own className below
+  // already reads "text-ink" for them. A foreign unit whose faction cannot be resolved to an
+  // attitude at all (concealed - a lair's own guardian, say) falls back to the older muted red
+  // class instead of a token lookup that has nothing to answer with.
   const factionColorStyle =
     !unit.own && unit.factionId && factionAttitudes?.has(unit.factionId)
       ? { color: ATTITUDE_COLORS[factionAttitudes.get(unit.factionId) as Attitude] }
       : undefined;
+  const factionColorClass = !unit.own && !factionColorStyle ? "text-unit-foreign/70" : "";
 
   // One cell per column, keyed by name rather than position - the row's own counterpart to the
   // header's ColumnHeaderCell dispatch, so reordering the columns never means reordering this
@@ -708,7 +708,7 @@ function UnitRow({
     // The report's own ownership marker, so the distinction reads before the faction name does.
     own: <Td className={unit.own ? "text-ok" : "text-danger"}>{unit.own ? "*" : "−"}</Td>,
     unitId: (
-      <Td className={factionColorClass} style={factionColorStyle}>
+      <Td>
         <button
           type="button"
           onClick={onSelect}
@@ -760,7 +760,7 @@ function UnitRow({
       </Td>
     ),
     faction: (
-      <Td className={`truncate ${factionColorClass ?? ""}`} style={factionColorStyle}>
+      <Td className="truncate">
         {unit.factionName ? `${unit.factionName} (${unit.factionId})` : "—"}
       </Td>
     ),
@@ -829,8 +829,12 @@ function UnitRow({
       aria-selected={selected}
       // ARIA counts the header, so the first unit is row two.
       aria-rowindex={index + 2}
-      style={{ height: rowHeight }}
-      className={`cursor-pointer whitespace-nowrap focus-visible:outline focus-visible:outline-1 focus-visible:outline-select ${
+      style={{ height: rowHeight, ...factionColorStyle }}
+      // factionColorStyle, when present, is a foreign unit's attitude colour - it overrides
+      // whatever text colour the classes below would otherwise set, the normal cascade rule for
+      // an inline style over a class, and is exactly the point: the whole row reads as that
+      // faction's current attitude, not just the cells that used to carry it individually.
+      className={`cursor-pointer whitespace-nowrap focus-visible:outline focus-visible:outline-1 focus-visible:outline-select ${factionColorClass} ${
         selected ? "bg-select/25 text-ink" : unit.own ? "text-ink" : "text-ink-soft"
       }${departing ? " opacity-60" : ""}`}
     >
