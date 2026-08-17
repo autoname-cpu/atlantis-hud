@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
@@ -688,6 +689,18 @@ function UnitRow({
   const departing = unit.previewStatus === "departing";
   const longOrder = unit.own ? (getLongOrder?.(unit.unitId) ?? null) : null;
 
+  // The colour a foreign unit's Id and Faction cells share: this faction's currently declared
+  // attitude, from the exact same lookup and tokens the Factions panel itself uses, so the two can
+  // never disagree about what a colour means. Own units get the plain bright "ink" token instead -
+  // white is not itself a token (it would not adapt to the light theme), and this is what the
+  // token system's own brightest step already reads as. A unit whose faction is concealed (no
+  // factionId at all - a lair's own guardian, say) gets neither: there is nothing to look up.
+  const factionColorClass = unit.own ? "text-ink" : unit.factionId ? undefined : "text-unit-foreign/70";
+  const factionColorStyle =
+    !unit.own && unit.factionId && factionAttitudes?.has(unit.factionId)
+      ? { color: ATTITUDE_COLORS[factionAttitudes.get(unit.factionId) as Attitude] }
+      : undefined;
+
   // One cell per column, keyed by name rather than position - the row's own counterpart to the
   // header's ColumnHeaderCell dispatch, so reordering the columns never means reordering this
   // function's own logic, only the sequence `order` is read back in below.
@@ -695,7 +708,7 @@ function UnitRow({
     // The report's own ownership marker, so the distinction reads before the faction name does.
     own: <Td className={unit.own ? "text-ok" : "text-danger"}>{unit.own ? "*" : "−"}</Td>,
     unitId: (
-      <Td className={unit.own ? "text-select" : "text-unit-foreign/70"}>
+      <Td className={factionColorClass} style={factionColorStyle}>
         <button
           type="button"
           onClick={onSelect}
@@ -747,20 +760,8 @@ function UnitRow({
       </Td>
     ),
     faction: (
-      <Td className="truncate">
-        {unit.factionName ? (
-          <span
-            style={
-              !unit.own && unit.factionId && factionAttitudes?.has(unit.factionId)
-                ? { color: ATTITUDE_COLORS[factionAttitudes.get(unit.factionId) as Attitude] }
-                : undefined
-            }
-          >
-            {unit.factionName} ({unit.factionId})
-          </span>
-        ) : (
-          "—"
-        )}
+      <Td className={`truncate ${factionColorClass ?? ""}`} style={factionColorStyle}>
+        {unit.factionName ? `${unit.factionName} (${unit.factionId})` : "—"}
       </Td>
     ),
     // A tilde marks a count the parser guessed at; the unit panel spells out why. A count the
@@ -843,15 +844,19 @@ function UnitRow({
 function Td({
   children,
   className = "",
-  title
+  title,
+  style
 }: {
   children?: ReactNode;
   className?: string;
   /** Hover text, used to explain a figure the cell has no room to qualify. */
   title?: string;
+  /** For the one thing a Tailwind class cannot express here: a colour read from a runtime lookup
+   *  (the current attitude toward a foreign unit's faction) rather than known at build time. */
+  style?: CSSProperties;
 }) {
   return (
-    <td className={`border-b border-edge-soft px-2 py-0.5 ${className}`} title={title}>
+    <td className={`border-b border-edge-soft px-2 py-0.5 ${className}`} title={title} style={style}>
       {children}
     </td>
   );

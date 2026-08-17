@@ -48,4 +48,12 @@ describe("FactionsDirectoryPanel markup", () => {
     expect(html).toContain(">#<");
     expect(html).toContain(">Attitude<");
   });
+
+  it("shows a plain dash, not a select, for a faction with no known attitude", () => {
+    const withUnknown = [...entries, { id: "−", name: "Unknown (concealed)", attitude: null }];
+    const html = markup({ entries: withUnknown });
+    expect(html).toContain("Unknown (concealed)");
+    // A dash cell has no <select> of its own - only the two identified rows' selects exist.
+    expect([...html.matchAll(/<select/g)]).toHaveLength(2);
+  });
 });
