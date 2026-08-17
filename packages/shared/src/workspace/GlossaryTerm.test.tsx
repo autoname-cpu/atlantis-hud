@@ -16,6 +16,7 @@ const glossary: Glossary = {
   skills: {
     MINI: [
       { tag: "MINI", name: "mining", level: 1, text: "Level one text." },
+      { tag: "MINI", name: "mining", level: 2, text: "No skill report." },
       { tag: "MINI", name: "mining", level: 3, text: "Level three text." }
     ]
   },
@@ -24,17 +25,35 @@ const glossary: Glossary = {
 };
 
 describe("glossaryEntryFor", () => {
-  it("finds a skill at the level it was asked for", () => {
+  it("shows a single level's text plainly when only one level up to it has anything to say", () => {
     expect(glossaryEntryFor(glossary, "skill", "MINI", 1)).toEqual({
       title: "mining [MINI] 1",
       text: "Level one text."
     });
   });
 
-  it("falls back to the nearest level below when the exact one is not described", () => {
+  it("skips an empty level rather than showing 'No skill report.' when a lower level has text", () => {
     expect(glossaryEntryFor(glossary, "skill", "MINI", 2)).toEqual({
-      title: "mining [MINI] 1",
+      title: "mining [MINI] 2",
       text: "Level one text."
+    });
+  });
+
+  it("combines every non-empty level up to the one asked for, each labelled", () => {
+    expect(glossaryEntryFor(glossary, "skill", "MINI", 3)).toEqual({
+      title: "mining [MINI] 3",
+      text: "Level 1: Level one text.\n\nLevel 3: Level three text."
+    });
+  });
+
+  it("shows 'No skill report.' once when every level up to the one asked for is empty", () => {
+    const onlyEmpty: Glossary = {
+      ...emptyGlossary(),
+      skills: { ENTE: [{ tag: "ENTE", name: "entertainment", level: 1, text: "No skill report." }] }
+    };
+    expect(glossaryEntryFor(onlyEmpty, "skill", "ENTE", 1)).toEqual({
+      title: "entertainment [ENTE] 1",
+      text: "No skill report."
     });
   });
 

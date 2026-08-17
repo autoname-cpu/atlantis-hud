@@ -301,3 +301,16 @@ export function longOrderOf(orders: string): string | null {
   return commandsOnly(orders).find((line) => LONG_ORDER_LINE.test(line)) ?? null;
 }
 
+/**
+ * Whether a unit's current orders turn autotax on - AUTOTAX 1, `@`-repeated or not. Nothing on a
+ * `ReportUnit` says this: unlike GUARD, which the server reports back as `onGuard`, autotax is
+ * never described in a unit's report line, only echoed in the orders template if it was written
+ * with the repeat flag - see `unitOrderSuggestions.ts`'s own note on why this has to be read from
+ * the draft rather than the report.
+ */
+const AUTOTAX_ON_LINE = /^\s*@?\s*autotax\s+1\b/iu;
+
+export function isAutotaxingOrder(orders: string): boolean {
+  return commandsOnly(orders).some((line) => AUTOTAX_ON_LINE.test(line));
+}
+

@@ -15,6 +15,15 @@ export type OrderSuggestion =
   | { kind: "plan-move" };
 
 /**
+ * What the menu cannot read off `ReportUnit` itself: guard is a real field there (`onGuard`, the
+ * server's own last word on it), but autotax is not - a unit's report description never says so,
+ * only its orders do, and only if `@autotax 1` was written with the repeat flag. `autotaxing` is
+ * therefore read out of the current draft, not the report, by whoever calls `suggestOrdersFor` -
+ * see `isAutotaxingOrder` for the one line that means it.
+ */
+export type UnitOrderStatus = { autotaxing: boolean };
+
+/**
  * Finds every item tag a skill's own glossary text says it can PRODUCE, at or below a level - the
  * text says what each level *adds*, not what it replaces, so mining 3 can still produce the iron
  * mining 1 already could as well as the mithril mining 3 adds. `iron [IRON] to' or `iron [IRON].`
@@ -37,13 +46,8 @@ export function producibleTags(glossary: Glossary, skillTag: string, atLevel: nu
 }
 
 /** Fixed orders every unit can always attempt: WORK needs nothing ("All units may WORK, regardless
- *  of skills or faction type" - règles.txt), and cancelling a flag should never be blocked by
- *  whatever made the flag stop making sense to keep. */
-const ALWAYS: OrderSuggestion[] = [
-  { kind: "insert", id: "work", label: "Work", order: "work" },
-  { kind: "insert", id: "guard-off", label: "Stop guarding", order: "guard 0" },
-  { kind: "insert", id: "autotax-off", label: "Stop taxing automatically", order: "autotax 0" }
-];
+ *  of skills or faction type" - règles.txt). */
+const ALWAYS: OrderSuggestion[] = [{ kind: "insert", id: "work", label: "Work", order: "work" }];
 
 function hasSkillAtLeast(unit: ReportUnit, tag: string, level: number): boolean {
   return unit.skills.some((skill) => skill.tag === tag && skill.level >= level);
@@ -81,12 +85,27 @@ function isCombatReady(unit: ReportUnit, glossary: Glossary): boolean {
 
 /** ENTERTAIN, TAX, GUARD 1 and AUTOTAX 1, each offered only when this unit could actually carry
  *  the order out - see `isCombatReady`'s own doc comment for TAX and GUARD's shared condition, and
- *  "Units with the Entertainment skill can use it to earn money" (règles.txt) for ENTERTAIN's. */
+ *  "Units with the Entertainment skill can use it to earn money" (règles.txt) for ENTERTAIN's.
+ *  GUARD 0 and AUTOTAX 0 - the two ways to cancel a flag - are offered only when the flag is
+ *  actually on, per `status`: suggesting "stop" for something that was never started reads as the
+ *  menu not knowing what the unit is doing. */
 function conditionalSuggestions(
   unit: ReportUnit,
-  glossary: Glossary
+  glossary: Glossary,
+  status: UnitOrderStatus
 ): Extract<OrderSuggestion, { kind: "insert" }>[] {
   const suggestions: Extract<OrderSuggestion, { kind: "insert" }>[] = [];
+  if (unit.onGuard) {
+    suggestions.push({ kind: "insert", id: "guard-off", label: "Stop guarding", order: "guard 0" });
+  }
+  if (status.autotaxing) {
+    suggestions.push({
+      kind: "insert",
+      id: "autotax-off",
+      label: "Stop taxing automatically",
+      order: "autotax 0"
+    });
+  }
   if (hasSkillAtLeast(unit, "ENTE", 1)) {
     suggestions.push({ kind: "insert", id: "entertain", label: "Entertain", order: "entertain" });
   }
@@ -141,7 +160,8 @@ function studySuggestions(unit: ReportUnit, glossary: Glossary): Extract<OrderSu
 export function suggestOrdersFor(
   unit: ReportUnit,
   region: ReportRegion | null,
-  glossary: Glossary
+  glossary: Glossary,
+  status: UnitOrderStatus
 ): OrderSuggestion[] {
   const produced = new Set(region?.products.map((item) => item.tag) ?? []);
   const produceSuggestions: Extract<OrderSuggestion, { kind: "insert" }>[] = [];
@@ -169,7 +189,7 @@ export function suggestOrdersFor(
 
   return [
     ...ALWAYS,
-    ...conditionalSuggestions(unit, glossary),
+    ...conditionalSuggestions(unit, glossary, status),
     ...produceSuggestions,
     { kind: "plan-move" },
     ...studySuggestions(unit, glossary)

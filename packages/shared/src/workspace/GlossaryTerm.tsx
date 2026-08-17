@@ -1,12 +1,22 @@
 import { useState, type MouseEvent, type ReactNode } from "react";
-import { loadGlossary, skillAt, type Glossary } from "../glossaryClient";
+import { loadGlossary, skillUpTo, type Glossary } from "../glossaryClient";
 import type { Point } from "../unitTooltip";
 import { GlossaryPopover, type GlossaryPopoverEntry } from "./GlossaryPopover";
 
 export type GlossaryTermKind = "skill" | "item" | "object";
 
-/** Looks up one term in an already-loaded glossary - the part `GlossaryTerm` below tests through
- *  a fake glossary, kept separate from the fetch so the lookup itself needs no network at all. */
+/**
+ * Looks up one term in an already-loaded glossary - the part `GlossaryTerm` below tests through a
+ * fake glossary, kept separate from the fetch so the lookup itself needs no network at all.
+ *
+ * A skill combines every level up to the one asked for, not just the nearest one: a level's text
+ * describes what that level *adds*, so an empty "No skill report." at, say, level 2 does not mean
+ * level 2 has nothing to show - it means everything worth showing is still sitting at level 1, and
+ * showing only the nearest level (level 2, empty) would answer a double-click with nothing at all.
+ * Levels that genuinely have nothing ("No skill report.") are left out once something else in the
+ * range does have text; if the whole range is empty, that message is shown once rather than
+ * repeated per level.
+ */
 export function glossaryEntryFor(
   glossary: Glossary,
   kind: GlossaryTermKind,
@@ -14,8 +24,21 @@ export function glossaryEntryFor(
   level: number | null
 ): GlossaryPopoverEntry | null {
   if (kind === "skill") {
-    const entry = skillAt(glossary, tag, level ?? 1);
-    return entry ? { title: `${entry.name} [${entry.tag}] ${entry.level}`, text: entry.text } : null;
+    const shownLevel = level ?? 1;
+    const entries = skillUpTo(glossary, tag, shownLevel);
+    if (entries.length === 0) {
+      return null;
+    }
+    const title = `${entries[0].name} [${entries[0].tag}] ${shownLevel}`;
+    const meaningful = entries.filter((entry) => entry.text.trim() !== "No skill report.");
+    if (meaningful.length === 0) {
+      return { title, text: "No skill report." };
+    }
+    const text =
+      meaningful.length === 1
+        ? meaningful[0].text
+        : meaningful.map((entry) => `Level ${entry.level}: ${entry.text}`).join("\n\n");
+    return { title, text };
   }
   if (kind === "item") {
     const entry = glossary.items[tag];

@@ -50,16 +50,16 @@ describe("producibleTags", () => {
 });
 
 describe("suggestOrdersFor", () => {
-  it("offers only Work and the two cancel-a-flag orders to a unit with nothing else going for it", () => {
-    const unit = aReportUnit({ skills: [], items: [] });
-    const suggestions = suggestOrdersFor(unit, null, emptyGlossary());
+  it("offers only Work to a unit with nothing else going for it", () => {
+    const unit = aReportUnit({ skills: [], items: [], onGuard: false });
+    const suggestions = suggestOrdersFor(unit, null, emptyGlossary(), { autotaxing: false });
     const labels = suggestions.filter((s) => s.kind === "insert").map((s) => s.label);
-    expect(labels).toEqual(["Work", "Stop guarding", "Stop taxing automatically"]);
+    expect(labels).toEqual(["Work"]);
   });
 
   it("always includes a move-planning entry, after the always-on orders", () => {
     const unit = aReportUnit({ skills: [] });
-    const suggestions = suggestOrdersFor(unit, null, emptyGlossary());
+    const suggestions = suggestOrdersFor(unit, null, emptyGlossary(), { autotaxing: false });
     expect(suggestions).toContainEqual({ kind: "plan-move" });
   });
 
@@ -67,14 +67,14 @@ describe("suggestOrdersFor", () => {
     const unit = aReportUnit({ skills: [{ tag: "MINI", name: "mining", level: 1, points: 10 }] });
 
     const barrenRegion = aReportRegion({ products: [] });
-    expect(suggestOrdersFor(unit, barrenRegion, glossary)).not.toContainEqual(
+    expect(suggestOrdersFor(unit, barrenRegion, glossary, { autotaxing: false })).not.toContainEqual(
       expect.objectContaining({ id: "produce-IRON" })
     );
 
     const ironRegion = aReportRegion({
       products: [{ amount: 12, name: "iron", tag: "IRON" }]
     });
-    expect(suggestOrdersFor(unit, ironRegion, glossary)).toContainEqual({
+    expect(suggestOrdersFor(unit, ironRegion, glossary, { autotaxing: false })).toContainEqual({
       kind: "insert",
       id: "produce-IRON",
       label: "Produce iron",
@@ -86,14 +86,14 @@ describe("suggestOrdersFor", () => {
     // Level 1 mining cannot produce mithril - see the fixture glossary above.
     const unit = aReportUnit({ skills: [{ tag: "MINI", name: "mining", level: 1, points: 10 }] });
     const region = aReportRegion({ products: [{ amount: 3, name: "mithril", tag: "MITH" }] });
-    expect(suggestOrdersFor(unit, region, glossary)).not.toContainEqual(
+    expect(suggestOrdersFor(unit, region, glossary, { autotaxing: false })).not.toContainEqual(
       expect.objectContaining({ id: "produce-MITH" })
     );
   });
 
   it("offers no region has to say no to when there is no region at all", () => {
     const unit = aReportUnit({ skills: [{ tag: "MINI", name: "mining", level: 1, points: 10 }] });
-    const produceEntries = suggestOrdersFor(unit, null, glossary).filter((s) =>
+    const produceEntries = suggestOrdersFor(unit, null, glossary, { autotaxing: false }).filter((s) =>
       s.kind === "insert" ? s.id.startsWith("produce-") : false
     );
     expect(produceEntries).toEqual([]);
@@ -113,7 +113,7 @@ describe("suggestOrdersFor", () => {
         { amount: 40, name: "grain", tag: "GRAI" }
       ]
     });
-    const labels = suggestOrdersFor(unit, region, glossary)
+    const labels = suggestOrdersFor(unit, region, glossary, { autotaxing: false })
       .filter((s): s is Extract<typeof s, { kind: "insert" }> => s.kind === "insert")
       .map((s) => s.label)
       .filter((label) => label.startsWith("Produce"));
@@ -137,7 +137,7 @@ describe("suggestOrdersFor", () => {
       ]
     });
     const region = aReportRegion({ products: [{ amount: 12, name: "iron", tag: "IRON" }] });
-    const produceCount = suggestOrdersFor(unit, region, twinGlossary).filter(
+    const produceCount = suggestOrdersFor(unit, region, twinGlossary, { autotaxing: false }).filter(
       (s) => s.kind === "insert" && s.id === "produce-IRON"
     ).length;
     expect(produceCount).toBe(1);
@@ -174,8 +174,12 @@ const combatGlossary: Glossary = {
   }
 };
 
-function insertLabels(unit: ReturnType<typeof aReportUnit>, glossary: Glossary = emptyGlossary()) {
-  return suggestOrdersFor(unit, null, glossary)
+function insertLabels(
+  unit: ReturnType<typeof aReportUnit>,
+  glossary: Glossary = emptyGlossary(),
+  status: { autotaxing: boolean } = { autotaxing: false }
+) {
+  return suggestOrdersFor(unit, null, glossary, status)
     .filter((s): s is Extract<typeof s, { kind: "insert" }> => s.kind === "insert")
     .map((s) => s.label);
 }
@@ -229,11 +233,23 @@ describe("Tax, Guard and Autotax, gated on being combat-ready", () => {
     expect(insertLabels(unit, combatGlossary)).not.toContain("Tax");
   });
 
-  it("Stop guarding and Stop taxing automatically are offered regardless", () => {
-    const unit = aReportUnit({ skills: [], items: [] });
-    const labels = insertLabels(unit, combatGlossary);
-    expect(labels).toContain("Stop guarding");
-    expect(labels).toContain("Stop taxing automatically");
+  it("Stop guarding and Stop taxing automatically are withheld when neither is currently on", () => {
+    const unit = aReportUnit({ skills: [], items: [], onGuard: false });
+    const labels = insertLabels(unit, combatGlossary, { autotaxing: false });
+    expect(labels).not.toContain("Stop guarding");
+    expect(labels).not.toContain("Stop taxing automatically");
+  });
+
+  it("Stop guarding is offered once the unit is actually on guard", () => {
+    const unit = aReportUnit({ skills: [], items: [], onGuard: true });
+    expect(insertLabels(unit, combatGlossary, { autotaxing: false })).toContain("Stop guarding");
+  });
+
+  it("Stop taxing automatically is offered once the draft says autotax is on", () => {
+    const unit = aReportUnit({ skills: [], items: [], onGuard: false });
+    expect(insertLabels(unit, combatGlossary, { autotaxing: true })).toContain(
+      "Stop taxing automatically"
+    );
   });
 });
 
@@ -278,7 +294,7 @@ describe("suggestOrdersFor's study suggestions", () => {
   });
 
   function studyLabels(unit: ReturnType<typeof aReportUnit>): string[] {
-    return suggestOrdersFor(unit, null, skillGlossary)
+    return suggestOrdersFor(unit, null, skillGlossary, { autotaxing: false })
       .filter((s): s is Extract<typeof s, { kind: "insert" }> => s.kind === "insert")
       .map((s) => s.label)
       .filter((label) => label.startsWith("Study"));
