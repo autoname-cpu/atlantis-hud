@@ -41,12 +41,23 @@ export function normaliseAttitude(word: string): Attitude | null {
 export type FactionDirectoryEntry = {
   id: string;
   name: string;
-  attitude: Attitude;
+  /** `null` for a faction that cannot be identified at all - a lair's own guardian, say, whose
+   *  report line never names a faction to declare anything toward. Shown as "-" rather than
+   *  guessed at with the default attitude, which would claim a certainty nobody has. */
+  attitude: Attitude | null;
 };
+
+/** The row `buildFactionDirectory` adds for every concealed-faction unit taken together, since none
+ *  of them carries an id to give a row of its own - see that function's own doc comment. */
+const UNKNOWN_FACTION_ID = "−";
 
 /**
  * Builds the directory: one entry per faction id the report or the attitude block has ever named,
- * each with the attitude currently in force for it.
+ * each with the attitude currently in force for it - plus, if the report describes a unit whose
+ * faction line is concealed entirely (own regions' units filtered to `factionId === null`, a
+ * lair's own guardian being the usual case), one further entry standing for all of them together:
+ * there is no id to tell one concealed faction from another by, so they cannot be listed
+ * separately, only acknowledged as present.
  *
  * `draftAttitudes`, if given, are read first and win over the report's own `Declared Attitudes:` -
  * a change queued this session but not yet sent to the server is what the panel should show as
@@ -63,10 +74,16 @@ export function buildFactionDirectory(
   const fallback = normaliseAttitude(draftDefault ?? reportDefault ?? "Neutral") ?? "Neutral";
 
   const names = new Map<string, string>();
+  let anyConcealed = false;
   for (const region of regions) {
     for (const unit of region.units) {
-      if (!unit.own && unit.factionId && unit.factionName) {
+      if (unit.own) {
+        continue;
+      }
+      if (unit.factionId && unit.factionName) {
         names.set(unit.factionId, unit.factionName);
+      } else if (!unit.factionId) {
+        anyConcealed = true;
       }
     }
   }
@@ -99,6 +116,9 @@ export function buildFactionDirectory(
     const attitude = fromDraft ?? declared.get(id) ?? fallback;
     entries.push({ id, name, attitude });
   }
+  if (anyConcealed) {
+    entries.push({ id: UNKNOWN_FACTION_ID, name: "Unknown (concealed)", attitude: null });
+  }
   return entries;
 }
 
@@ -106,7 +126,10 @@ export type FactionSortKey = "name" | "id" | "attitude";
 
 /** `buildFactionDirectory`'s output, ordered the way the panel's column headers ask for - `id`
  *  and `attitude` both break ties by name, so the list never looks arbitrarily shuffled within a
- *  tied group. Attitude sorts worst-to-best, matching `ATTITUDES`' own order. */
+ *  tied group. Attitude sorts worst-to-best, matching `ATTITUDES`' own order, with the unclassifiable
+ *  "-" entry always last regardless of direction: it is not better than Ally, it is simply not
+ *  ranked at all. The same "always last" rule applies when sorting by id, since "-" is not a
+ *  number a numeric sort could otherwise place anywhere meaningful. */
 export function sortFactionDirectory(
   entries: readonly FactionDirectoryEntry[],
   key: FactionSortKey
@@ -118,9 +141,16 @@ export function sortFactionDirectory(
     return [...entries].sort(byName);
   }
   if (key === "id") {
-    return [...entries].sort((a, b) => Number(a.id) - Number(b.id) || byName(a, b));
+    return [...entries].sort((a, b) => {
+      const na = Number(a.id);
+      const nb = Number(b.id);
+      if (Number.isNaN(na) && Number.isNaN(nb)) return byName(a, b);
+      if (Number.isNaN(na)) return 1;
+      if (Number.isNaN(nb)) return -1;
+      return na - nb || byName(a, b);
+    });
   }
-  return [...entries].sort(
-    (a, b) => ATTITUDES.indexOf(a.attitude) - ATTITUDES.indexOf(b.attitude) || byName(a, b)
-  );
+  const rank = (entry: FactionDirectoryEntry) =>
+    entry.attitude ? ATTITUDES.indexOf(entry.attitude) : ATTITUDES.length;
+  return [...entries].sort((a, b) => rank(a) - rank(b) || byName(a, b));
 }

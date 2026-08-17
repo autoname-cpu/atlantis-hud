@@ -109,14 +109,20 @@ function SortHeader({
 /** The coloured attitude control for one row - a native `<select>` rather than a custom dropdown,
  *  so it comes with keyboard support and screen-reader semantics for free; its own text and a left
  *  swatch both carry the attitude's colour, so the colour reads even for someone who cannot see
- *  the swatch alone (a coloured dot with no label is not information, just decoration). */
+ *  the swatch alone (a coloured dot with no label is not information, just decoration).
+ *
+ *  A faction this build cannot identify at all has nothing to declare an attitude toward - `null`
+ *  renders as a plain "-", not a select, since there is no order DECLARE could even be given here. */
 function AttitudeSelect({
   value,
   onChange
 }: {
-  value: Attitude;
+  value: Attitude | null;
   onChange: (attitude: Attitude) => void;
 }) {
+  if (value === null) {
+    return <span className="text-ink-dim">-</span>;
+  }
   return (
     <span className="flex items-center gap-1.5">
       <span

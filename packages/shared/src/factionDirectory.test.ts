@@ -71,9 +71,25 @@ describe("buildFactionDirectory", () => {
     expect(directory.filter((entry) => entry.id === "95")).toHaveLength(1);
   });
 
-  it("ignores a unit whose faction is concealed", () => {
+  it("adds one Unknown entry for a unit whose faction is concealed entirely", () => {
     const region = aReportRegion({ units: [aReportUnit({ own: false, factionId: null })] });
-    expect(buildFactionDirectory(null, [region])).toEqual([]);
+    const directory = buildFactionDirectory(null, [region]);
+    expect(directory).toEqual([{ id: "−", name: "Unknown (concealed)", attitude: null }]);
+  });
+
+  it("adds only one Unknown entry no matter how many concealed units are seen", () => {
+    const region = aReportRegion({
+      units: [
+        aReportUnit({ own: false, factionId: null }),
+        aReportUnit({ own: false, factionId: null })
+      ]
+    });
+    expect(buildFactionDirectory(null, [region])).toHaveLength(1);
+  });
+
+  it("does not add an Unknown entry when nothing is concealed", () => {
+    const directory = buildFactionDirectory(null, []);
+    expect(directory.find((entry) => entry.attitude === null)).toBeUndefined();
   });
 
   it("a queued draft attitude overrides the report's own declared one", () => {
@@ -146,6 +162,29 @@ describe("sortFactionDirectory", () => {
     const original = [...entries];
     sortFactionDirectory(entries, "name");
     expect(entries).toEqual(original);
+  });
+
+  it("puts the unclassifiable Unknown entry last when sorting by attitude", () => {
+    const withUnknown = [...entries, { id: "−", name: "Unknown (concealed)", attitude: null }];
+    const sorted = sortFactionDirectory(withUnknown, "attitude");
+    expect(sorted.at(-1)).toEqual({ id: "−", name: "Unknown (concealed)", attitude: null });
+  });
+
+  it("puts the Unknown entry last when sorting by id too, since it has no number", () => {
+    const withUnknown = [...entries, { id: "−", name: "Unknown (concealed)", attitude: null }];
+    const sorted = sortFactionDirectory(withUnknown, "id");
+    expect(sorted.at(-1)?.id).toBe("−");
+  });
+
+  it("still sorts an Unknown entry by name when that is the chosen column", () => {
+    const withUnknown: FactionDirectoryEntry[] = [
+      { id: "−", name: "Aaa unknown", attitude: null },
+      { id: "9", name: "Zzz", attitude: "Neutral" }
+    ];
+    expect(sortFactionDirectory(withUnknown, "name").map((e) => e.name)).toEqual([
+      "Aaa unknown",
+      "Zzz"
+    ]);
   });
 });
 
