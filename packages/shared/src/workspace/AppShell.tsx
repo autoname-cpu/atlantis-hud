@@ -26,8 +26,10 @@ import {
 } from "../hexMapModel";
 import { type TextFileSaver } from "../downloadFile";
 import {
+  isLongOrderLine,
   longOrderOf,
   readUnitOrders,
+  stripLongOrderLines,
   stripMovementOrderLines,
   writeUnitOrders
 } from "../ordersDocument";
@@ -2171,13 +2173,30 @@ export function AppShell({
    * `unitId` rather than the selected unit throughout: a right-click targets whichever row it
    * landed on, which the orders panel need not currently be showing.
    */
+  /**
+   * Appends one line to a unit's order block, replacing whatever month-long order was there if
+   * the new line is itself one (`isLongOrderLine` - the ruleset allows only one at a time; see
+   * `ordersDocument.ts`'s own citation). GUARD, AUTOTAX and the like are not month-long and are
+   * simply added alongside whatever else the unit already has.
+   *
+   * Written through `writeOrdersDocument("external", ...)` directly, the same origin `applyRoute`
+   * uses just above - not `onOrdersChange`, which is tagged `"editor"` for the editor's own
+   * keystrokes and is never fed back into a mounted CodeMirror instance (see `OrdersOrigin`'s own
+   * doc comment). Routing this appending through it left the editor showing stale text until the
+   * player switched units and back, which is the bug this fixes.
+   */
   const appendOrderToUnit = useCallback(
     (unitId: string, orderLine: string) => {
-      const existing = readUnitOrders(ordersDocument, unitId) ?? "";
-      const next = existing.trim() ? `${existing}\n${orderLine}` : orderLine;
-      onOrdersChange(unitId, next);
+      writeOrdersDocument("external", (document) => {
+        const existing = readUnitOrders(document, unitId) ?? "";
+        const base = isLongOrderLine(orderLine) ? stripLongOrderLines(existing) : existing;
+        const next = base.trim() ? `${base}\n${orderLine}` : orderLine;
+        const written = writeUnitOrders(document, unitId, next);
+        writer.markDirty(game, draftKey, written);
+        return written;
+      });
     },
-    [ordersDocument, onOrdersChange]
+    [game, draftKey, writer, writeOrdersDocument]
   );
 
   /** Opens the right-click order menu, fetching the glossary its suggestions read from if this is
@@ -2208,6 +2227,15 @@ export function AppShell({
       armPlanner();
     },
     [orderMenu, appendOrderToUnit, selectUnit, armPlanner]
+  );
+
+  /** A unit's current month-long order, read straight from the live document - the units table's
+   *  Long order column's source of truth. `useCallback` rather than a precomputed map: only the
+   *  units on screen are ever asked about, and `ordersDocument` already changes on every edit
+   *  that could move the answer. */
+  const getLongOrder = useCallback(
+    (unitId: string) => longOrderOf(readUnitOrders(ordersDocument, unitId) ?? ""),
+    [ordersDocument]
   );
 
   /**
