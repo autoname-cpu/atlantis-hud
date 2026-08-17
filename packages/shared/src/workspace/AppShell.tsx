@@ -26,6 +26,7 @@ import {
 } from "../hexMapModel";
 import { type TextFileSaver } from "../downloadFile";
 import {
+  isAutotaxingOrder,
   isLongOrderLine,
   longOrderOf,
   readUnitOrders,
@@ -2225,6 +2226,12 @@ export function AppShell({
       }
       selectUnit(target.unitId);
       armPlanner();
+      // Arming from this menu is easy to miss the point of if the Movement panel - where the
+      // "pick a destination on the map" hint and the route it finds both actually appear - was
+      // already folded shut: the player has just been told to look somewhere they cannot see.
+      if (useWorkspaceStore.getState().collapsed.planner) {
+        useWorkspaceStore.getState().togglePanel("planner");
+      }
     },
     [orderMenu, appendOrderToUnit, selectUnit, armPlanner]
   );
@@ -3082,7 +3089,9 @@ export function AppShell({
       {orderMenu && orderMenuGlossary ? (
         <UnitOrderMenu
           unitLabel={`${orderMenu.unit.name} (${orderMenu.unit.unitId})`}
-          suggestions={suggestOrdersFor(orderMenu.unit, currentRegion, orderMenuGlossary)}
+          suggestions={suggestOrdersFor(orderMenu.unit, currentRegion, orderMenuGlossary, {
+            autotaxing: isAutotaxingOrder(readUnitOrders(ordersDocument, orderMenu.unit.unitId) ?? "")
+          })}
           at={orderMenu.at}
           onSelect={chooseOrderSuggestion}
           onDismiss={() => setOrderMenu(null)}

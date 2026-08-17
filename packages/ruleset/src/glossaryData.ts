@@ -176,6 +176,18 @@ export function skillAt(glossary: Glossary, tag: string, level: number): SkillGl
   return best ?? list[0];
 }
 
+/**
+ * Every level's own entry, from 1 up to a given level - not just the nearest one `skillAt` finds.
+ * A level's text describes what that level *adds*; it never repeats what a lower level already
+ * said, so "fire 2" reading "No skill report." does not mean fire 2 has nothing to say - it means
+ * everything worth saying about the skill so far is still sitting at "fire 1". Reading only the
+ * nearest single level, the way a glossary popup naively might, can land squarely on an empty one
+ * and show nothing at all for a skill that has plenty said about it two levels down.
+ */
+export function skillUpTo(glossary: Glossary, tag: string, level: number): SkillGlossaryEntry[] {
+  return (glossary.skills[tag] ?? []).filter((entry) => entry.level <= level);
+}
+
 export type SkillPrerequisite = { tag: string; level: number };
 
 /**

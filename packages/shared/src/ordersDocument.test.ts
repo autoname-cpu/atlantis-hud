@@ -5,6 +5,9 @@ import {
   commandsOnly,
   findUnitBlocks,
   hasFactionHeader,
+  isAutotaxingOrder,
+  isLongOrderLine,
+  LONG_ORDER_COMMANDS,
   longOrderOf,
   readUnitOrders,
   stripMovementOrderLines,
@@ -467,5 +470,35 @@ describe("longOrderOf", () => {
 
   it("returns the first one when a document somehow holds two", () => {
     expect(longOrderOf("work\nproduce iron")).toBe("work");
+  });
+});
+
+describe("isAutotaxingOrder", () => {
+  it("is true for a plain AUTOTAX 1 line", () => {
+    expect(isAutotaxingOrder("work\nautotax 1")).toBe(true);
+  });
+
+  it("is true for a repeated @AUTOTAX 1", () => {
+    expect(isAutotaxingOrder("@autotax 1")).toBe(true);
+  });
+
+  it("is case-insensitive", () => {
+    expect(isAutotaxingOrder("AUTOTAX 1")).toBe(true);
+  });
+
+  it("is false for AUTOTAX 0", () => {
+    expect(isAutotaxingOrder("autotax 0")).toBe(false);
+  });
+
+  it("is false when there is no autotax line at all", () => {
+    expect(isAutotaxingOrder("work\nguard 1")).toBe(false);
+  });
+
+  it("is false for an empty document", () => {
+    expect(isAutotaxingOrder("")).toBe(false);
+  });
+
+  it("ignores the game's own descriptive comments", () => {
+    expect(isAutotaxingOrder("; a comment mentioning autotax 1\nwork")).toBe(false);
   });
 });

@@ -14,6 +14,7 @@ export {
   parseGlossaryText,
   skillAt,
   skillPrerequisites,
+  skillUpTo,
   type Glossary,
   type ItemGlossaryEntry,
   type ObjectGlossaryEntry,

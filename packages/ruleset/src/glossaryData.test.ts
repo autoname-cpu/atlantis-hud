@@ -7,6 +7,7 @@ import {
   parseGlossaryText,
   skillAt,
   skillPrerequisites,
+  skillUpTo,
   type Glossary
 } from "./glossaryData";
 
@@ -153,6 +154,32 @@ describe("skillAt", () => {
 
   it("returns null for a tag the glossary never saw", () => {
     expect(skillAt(glossary, "GHOST", 1)).toBeNull();
+  });
+});
+
+describe("skillUpTo", () => {
+  const glossary = glossaryWith([
+    { level: 1, text: "level one text" },
+    { level: 2, text: "No skill report." },
+    { level: 3, text: "level three text" }
+  ]);
+
+  it("returns every level at or below the one asked for, in order", () => {
+    expect(skillUpTo(glossary, "MINI", 3).map((entry) => entry.level)).toEqual([1, 2, 3]);
+  });
+
+  it("excludes a level above the one asked for", () => {
+    expect(skillUpTo(glossary, "MINI", 1).map((entry) => entry.level)).toEqual([1]);
+  });
+
+  it('includes an empty-text level rather than silently dropping it - the caller decides what to do with "No skill report."', () => {
+    const upToTwo = skillUpTo(glossary, "MINI", 2);
+    expect(upToTwo).toHaveLength(2);
+    expect(upToTwo[1].text).toBe("No skill report.");
+  });
+
+  it("is empty for a tag the glossary never saw", () => {
+    expect(skillUpTo(glossary, "GHOST", 5)).toEqual([]);
   });
 });
 
