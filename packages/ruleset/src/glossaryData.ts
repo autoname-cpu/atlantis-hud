@@ -175,3 +175,32 @@ export function skillAt(glossary: Glossary, tag: string, level: number): SkillGl
   }
   return best ?? list[0];
 }
+
+export type SkillPrerequisite = { tag: string; level: number };
+
+/**
+ * Every "requires X [TAG] N ... to begin to study" a skill's own text states, as tag/level pairs -
+ * "Foundation" skills (force, pattern, spirit and their kin) have no such sentence and return an
+ * empty list, exactly like a skill this glossary has never heard of does.
+ *
+ * The sentence sits on whichever level first describes the skill (level 1, in every case this was
+ * checked against), but every level is searched rather than assuming that, the same tolerance
+ * `parseGlossaryText` itself takes with the shape of the text it is given.
+ */
+const PREREQUISITE_CLAUSE = /requires\s+(.+?)\s+to begin to study/i;
+const PREREQUISITE_ITEM = /\[([A-Z0-9]+)\]\s*(\d+)/g;
+
+export function skillPrerequisites(glossary: Glossary, tag: string): SkillPrerequisite[] {
+  const entries = glossary.skills[tag] ?? [];
+  for (const entry of entries) {
+    const clause = PREREQUISITE_CLAUSE.exec(entry.text);
+    if (!clause) {
+      continue;
+    }
+    return [...clause[1].matchAll(PREREQUISITE_ITEM)].map((match) => ({
+      tag: match[1],
+      level: Number(match[2])
+    }));
+  }
+  return [];
+}

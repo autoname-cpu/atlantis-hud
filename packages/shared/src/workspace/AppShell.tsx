@@ -2190,9 +2190,10 @@ export function AppShell({
       .catch(() => setOrderMenuGlossary(null));
   }, []);
 
-  /** What a chosen suggestion means: an ordinary order is appended to that unit's block; the
-   *  other two hand off to machinery that already exists rather than duplicating it - the
-   *  planner for movement (`armPlanner`), a plain prompt for a skill name to study. */
+  /** What a chosen suggestion means: an ordinary order (work, produce, study - study is just
+   *  another pre-filled order by the time it reaches here, see unitOrderSuggestions.ts for where
+   *  its own filtering happens) is appended to that unit's block; planning a move hands off to
+   *  the planner that already exists rather than reimplementing movement point arithmetic. */
   const chooseOrderSuggestion = useCallback(
     (suggestion: OrderSuggestion) => {
       if (!orderMenu) {
@@ -2203,15 +2204,8 @@ export function AppShell({
         appendOrderToUnit(target.unitId, suggestion.order);
         return;
       }
-      if (suggestion.kind === "plan-move") {
-        selectUnit(target.unitId);
-        armPlanner();
-        return;
-      }
-      const skill = window.prompt(`Study which skill, for ${target.name}?`);
-      if (skill && skill.trim()) {
-        appendOrderToUnit(target.unitId, `study "${skill.trim()}"`);
-      }
+      selectUnit(target.unitId);
+      armPlanner();
     },
     [orderMenu, appendOrderToUnit, selectUnit, armPlanner]
   );
