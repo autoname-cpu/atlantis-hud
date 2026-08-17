@@ -26,12 +26,14 @@ import {
 } from "../hexMapModel";
 import { type TextFileSaver } from "../downloadFile";
 import {
+  commandWordOf,
   isAutotaxingOrder,
   isLongOrderLine,
   longOrderOf,
   readUnitOrders,
   stripLongOrderLines,
   stripMovementOrderLines,
+  stripOrderCommandLines,
   writeUnitOrders
 } from "../ordersDocument";
 import { isOrdersFile, routeOrdersImport, type PendingOrdersImport } from "../ordersImport";
@@ -2175,10 +2177,13 @@ export function AppShell({
    * landed on, which the orders panel need not currently be showing.
    */
   /**
-   * Appends one line to a unit's order block, replacing whatever month-long order was there if
-   * the new line is itself one (`isLongOrderLine` - the ruleset allows only one at a time; see
-   * `ordersDocument.ts`'s own citation). GUARD, AUTOTAX and the like are not month-long and are
-   * simply added alongside whatever else the unit already has.
+   * Appends one line to a unit's order block, first dropping whatever the new line should
+   * replace: every existing month-long order if the new line is itself one (`isLongOrderLine` -
+   * the ruleset allows only one at a time; see `ordersDocument.ts`'s own citation), or every
+   * existing line for that exact command otherwise (`stripOrderCommandLines` - GUARD and AUTOTAX
+   * are flags with two states, not something that accumulates, so choosing "Guard the hex" twice
+   * should not leave two GUARD lines behind). An order this scheme has no opinion about - GIVE,
+   * CLAIM, and anything else not offered from this menu - is simply appended, untouched.
    *
    * Written through `writeOrdersDocument("external", ...)` directly, the same origin `applyRoute`
    * uses just above - not `onOrdersChange`, which is tagged `"editor"` for the editor's own
@@ -2190,7 +2195,9 @@ export function AppShell({
     (unitId: string, orderLine: string) => {
       writeOrdersDocument("external", (document) => {
         const existing = readUnitOrders(document, unitId) ?? "";
-        const base = isLongOrderLine(orderLine) ? stripLongOrderLines(existing) : existing;
+        const base = isLongOrderLine(orderLine)
+          ? stripLongOrderLines(existing)
+          : stripOrderCommandLines(existing, commandWordOf(orderLine));
         const next = base.trim() ? `${base}\n${orderLine}` : orderLine;
         const written = writeUnitOrders(document, unitId, next);
         writer.markDirty(game, draftKey, written);
@@ -2226,9 +2233,14 @@ export function AppShell({
       }
       selectUnit(target.unitId);
       armPlanner();
-      // Arming from this menu is easy to miss the point of if the Movement panel - where the
-      // "pick a destination on the map" hint and the route it finds both actually appear - was
-      // already folded shut: the player has just been told to look somewhere they cannot see.
+      // "Plan a move" from this menu is meant to just work, not to require a trip through
+      // Settings first for a feature the player has no reason yet to know exists - see
+      // SettingsDialog.tsx's own "Movement planner" toggle, off by default and marked
+      // experimental. Arming an invisible planner leaves no visible feedback at all, which is
+      // worse than a folded panel: at least a folded one shows a title bar to click.
+      if (!useSettingsStore.getState().movementPlanner) {
+        useSettingsStore.getState().setMovementPlanner(true);
+      }
       if (useWorkspaceStore.getState().collapsed.planner) {
         useWorkspaceStore.getState().togglePanel("planner");
       }

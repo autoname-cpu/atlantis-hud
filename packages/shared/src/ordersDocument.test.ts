@@ -3,6 +3,7 @@ import { readReport } from "@atlantis/fixtures";
 import { MOVEMENT_ORDER_COMMANDS } from "@atlantis/core-client";
 import {
   commandsOnly,
+  commandWordOf,
   findUnitBlocks,
   hasFactionHeader,
   isAutotaxingOrder,
@@ -11,6 +12,7 @@ import {
   longOrderOf,
   readUnitOrders,
   stripMovementOrderLines,
+  stripOrderCommandLines,
   stripUnitComments,
   withoutTrailingBlankLines,
   withUnitComments,
@@ -500,5 +502,49 @@ describe("isAutotaxingOrder", () => {
 
   it("ignores the game's own descriptive comments", () => {
     expect(isAutotaxingOrder("; a comment mentioning autotax 1\nwork")).toBe(false);
+  });
+});
+
+describe("commandWordOf", () => {
+  it("reads the order word off a plain line", () => {
+    expect(commandWordOf("guard 1")).toBe("guard");
+  });
+
+  it("reads it off a repeated line too", () => {
+    expect(commandWordOf("@autotax 0")).toBe("autotax");
+  });
+
+  it("lower-cases it, the way order matching is case-insensitive throughout", () => {
+    expect(commandWordOf("GUARD 1")).toBe("guard");
+  });
+
+  it("is empty for a blank line", () => {
+    expect(commandWordOf("")).toBe("");
+  });
+});
+
+describe("stripOrderCommandLines", () => {
+  it("drops every existing line for the given command", () => {
+    expect(stripOrderCommandLines("guard 1\n@claim 50", "guard")).toBe("@claim 50");
+  });
+
+  it("drops a repeated line for the command too", () => {
+    expect(stripOrderCommandLines("@guard 1\n@claim 50", "guard")).toBe("@claim 50");
+  });
+
+  it("drops two lines for the same command, not just the first", () => {
+    expect(stripOrderCommandLines("guard 1\n@claim 50\nguard 0", "guard")).toBe("@claim 50");
+  });
+
+  it("leaves a different command's line untouched", () => {
+    expect(stripOrderCommandLines("autotax 1\n@claim 50", "guard")).toBe("autotax 1\n@claim 50");
+  });
+
+  it("does not match a command that merely starts with the same letters", () => {
+    expect(stripOrderCommandLines("guardian 1", "guard")).toBe("guardian 1");
+  });
+
+  it("is case-insensitive", () => {
+    expect(stripOrderCommandLines("GUARD 1\n@claim 50", "guard")).toBe("@claim 50");
   });
 });
