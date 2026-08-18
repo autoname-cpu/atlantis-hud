@@ -31,11 +31,15 @@ import {
 } from "../factionDirectory";
 import { type TextFileSaver } from "../downloadFile";
 import {
+  commandWordOf,
   declaredAttitudesInDraft,
+  isAutotaxingOrder,
+  isLongOrderLine,
   longOrderOf,
   readUnitOrders,
   stripLongOrderLines,
   stripMovementOrderLines,
+  stripOrderCommandLines,
   writeDeclaredAttitude,
   writeUnitOrders
 } from "../ordersDocument";
@@ -2206,6 +2210,7 @@ export function AppShell({
     [game, draftKey, writer, writeOrdersDocument]
   );
 
+  /**
    * Every faction the report or a queued DECLARE has named, with the attitude currently in force
    * for each - the Factions panel's whole source of truth, and (via `factionAttitudes` below) what
    * colours the units table's Faction column.
