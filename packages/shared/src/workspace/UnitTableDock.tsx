@@ -18,10 +18,10 @@ import {
   DEFAULT_SORT,
   UNIT_COLUMNS,
   filterUnits,
+  fitColumnsToContainer,
   orderOf,
   rowHeightAt,
   sortUnits,
-  widthOf,
   windowRange,
   type ColumnOrder,
   type ColumnWidths,
@@ -76,8 +76,10 @@ export function UnitTableDock({
   const rowHeight = rowHeightAt(interfaceSize);
   const columnWidths = useWorkspaceStore((state) => state.unitColumnWidthsPx);
   const setUnitColumnWidths = useWorkspaceStore((state) => state.setUnitColumnWidths);
+  const resetUnitColumnWidths = useWorkspaceStore((state) => state.resetUnitColumnWidths);
   const unitColumnOrder = useWorkspaceStore((state) => state.unitColumnOrder);
   const setUnitColumnOrder = useWorkspaceStore((state) => state.setUnitColumnOrder);
+  const resetUnitColumnOrder = useWorkspaceStore((state) => state.resetUnitColumnOrder);
   const order = useMemo(() => orderOf(unitColumnOrder), [unitColumnOrder]);
   // One `<col>` per column, keyed by name rather than index so a splitter never has to translate
   // between "the fifth column" and what it actually resizes. Mid-drag, `ColumnSplitter` writes
@@ -130,6 +132,25 @@ export function UnitTableDock({
     observer.observe(scroller);
     return () => observer.disconnect();
   }, [scroller, head]);
+
+  /**
+   * The scroller's own clientWidth, so the colgroup can be kept from ever asking for more than
+   * that - see `fitColumnsToContainer`'s own doc comment for why nothing else stops a `table-fixed`
+   * column from being rendered past the edge of an `overflow-x-hidden` container, unreachable.
+   * `clientWidth` rather than `scrollWidth`: what the *container* offers, not what the table
+   * currently happens to want, which is exactly the number this is meant to cap.
+   */
+  const [containerWidth, setContainerWidth] = useState(0);
+  useLayoutEffect(() => {
+    if (!scroller) {
+      return;
+    }
+    const update = () => setContainerWidth(scroller.clientWidth);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [scroller]);
 
   const regionId = hex?.regionId ?? null;
 
@@ -296,6 +317,19 @@ export function UnitTableDock({
       asOf={stale && hex.lastSeenTurn !== null ? `as of turn ${hex.lastSeenTurn}` : null}
       actions={
         <div className="flex items-center gap-1.5">
+          {columnWidths || unitColumnOrder ? (
+            <button
+              type="button"
+              onClick={() => {
+                resetUnitColumnWidths();
+                resetUnitColumnOrder();
+              }}
+              className="rounded border border-edge px-1.5 py-0.5 text-pane-sm text-ink-dim hover:border-brass hover:text-brass focus-visible:outline focus-visible:outline-1 focus-visible:outline-brass"
+              title="Reset column widths and order to their defaults"
+            >
+              Reset columns
+            </button>
+          ) : null}
           <input
             type="text"
             value={filter}
@@ -352,7 +386,7 @@ export function UnitTableDock({
                   ref={(el) => {
                     colRefs.current[column] = el;
                   }}
-                  style={{ width: widthOf(column, columnWidths) }}
+                  style={{ width: fitColumnsToContainer(order, columnWidths, containerWidth)[column] }}
                 />
               ))}
             </colgroup>

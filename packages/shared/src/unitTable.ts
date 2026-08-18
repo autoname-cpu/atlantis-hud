@@ -335,3 +335,49 @@ export function dragColumnOrder(
 
   return next;
 }
+
+/**
+ * Every column's width, scaled down proportionally if their sum would exceed the space actually
+ * available - the table is `table-fixed` inside a container with `overflow-x-hidden`, so nothing
+ * else stops a column from being rendered past the visible edge, unreachable, with no scrollbar to
+ * find it by. Columns already at `COLUMN_MIN_PX` are left alone; the shrinking is spread only over
+ * whatever room the others have above their own floor, in proportion to how much each has.
+ *
+ * This is the one guarantee `dragColumnBoundary` needs to keep holding once a drag starts: since a
+ * boundary drag never changes the *sum* of the pair it touches, a table that entered the drag
+ * already fitted to its container cannot leave one un-fitted - the invariant that keeps a resize
+ * from ever pushing the total past what is visible is enforced once, here, rather than re-checked
+ * on every pointermove.
+ */
+export function fitColumnsToContainer(
+  order: readonly UnitColumn[],
+  widths: ColumnWidths | null,
+  containerWidthPx: number
+): Record<UnitColumn, number> {
+  const raw: Partial<Record<UnitColumn, number>> = {};
+  let total = 0;
+  for (const column of order) {
+    const width = widthOf(column, widths);
+    raw[column] = width;
+    total += width;
+  }
+  const fitted = raw as Record<UnitColumn, number>;
+
+  if (containerWidthPx <= 0 || total <= containerWidthPx) {
+    return fitted;
+  }
+
+  const deficit = total - containerWidthPx;
+  const shrinkable = order.reduce((sum, column) => sum + Math.max(0, fitted[column] - COLUMN_MIN_PX), 0);
+  if (shrinkable <= 0) {
+    return fitted;
+  }
+  const ratio = Math.min(1, deficit / shrinkable);
+
+  const result: Partial<Record<UnitColumn, number>> = {};
+  for (const column of order) {
+    const room = Math.max(0, fitted[column] - COLUMN_MIN_PX);
+    result[column] = fitted[column] - room * ratio;
+  }
+  return result as Record<UnitColumn, number>;
+}

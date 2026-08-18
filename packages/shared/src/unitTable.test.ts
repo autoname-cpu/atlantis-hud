@@ -10,6 +10,7 @@ import {
   dragColumnBoundary,
   dragColumnOrder,
   filterUnits,
+  fitColumnsToContainer,
   orderOf,
   rowHeightAt,
   sortUnits,
@@ -458,5 +459,56 @@ describe("dragColumnOrder", () => {
   it("returns the order unchanged for a dragged column it cannot find", () => {
     const strange = ["own", "unitId"] as unknown as ColumnOrder;
     expect(dragColumnOrder(strange, "structure", 100, widths)).toEqual(strange);
+  });
+});
+
+describe("fitColumnsToContainer", () => {
+  const order: ColumnOrder = ["own", "unitId", "name"];
+  const widths: ColumnWidths = { own: 24, unitId: 100, name: 200 };
+  // Total: 324px.
+
+  it("leaves widths untouched when everything already fits", () => {
+    expect(fitColumnsToContainer(order, widths, 400)).toEqual({ own: 24, unitId: 100, name: 200 });
+  });
+
+  it("leaves widths untouched when the container width is not known yet", () => {
+    expect(fitColumnsToContainer(order, widths, 0)).toEqual({ own: 24, unitId: 100, name: 200 });
+  });
+
+  it("shrinks proportionally to the room each column has above its own floor", () => {
+    // Shrinkable room: own has none (already at the 36px-ish default... use explicit widths
+    // instead so the arithmetic is exact), unitId has 100-36=64, name has 200-36=164. Total
+    // shrinkable = 228 (own's own room is 24-36, clamped to 0 since it cannot shrink at all -
+    // wait, "own" here is 24px, already below COLUMN_MIN_PX in this fixture; its room is 0).
+    const result = fitColumnsToContainer(order, widths, 274); // 50px deficit
+    // Room: own=0, unitId=64, name=164, shrinkable=228, ratio=50/228.
+    const ratio = 50 / 228;
+    expect(result.own).toBeCloseTo(24, 5);
+    expect(result.unitId).toBeCloseTo(100 - 64 * ratio, 5);
+    expect(result.name).toBeCloseTo(200 - 164 * ratio, 5);
+  });
+
+  it("never shrinks a column below its own floor even under a large deficit", () => {
+    const result = fitColumnsToContainer(order, widths, 100);
+    expect(result.unitId).toBeGreaterThanOrEqual(COLUMN_MIN_PX - 0.001);
+    expect(result.name).toBeGreaterThanOrEqual(COLUMN_MIN_PX - 0.001);
+  });
+
+  it("gives up cleanly when every column is already at its floor - nothing left to shrink", () => {
+    const atFloor: ColumnWidths = { own: 24, unitId: COLUMN_MIN_PX, name: COLUMN_MIN_PX };
+    const result = fitColumnsToContainer(order, atFloor, 50);
+    expect(result).toEqual({ own: 24, unitId: COLUMN_MIN_PX, name: COLUMN_MIN_PX });
+  });
+
+  it("the fitted total never exceeds the container once there is room to shrink into", () => {
+    const result = fitColumnsToContainer(order, widths, 200);
+    const total = order.reduce((sum, column) => sum + result[column], 0);
+    expect(total).toBeLessThanOrEqual(200 + 0.001);
+  });
+
+  it("preserves dragColumnBoundary's own invariant: a pair drawn from fitted widths cannot leave the table un-fitted", () => {
+    const fitted = fitColumnsToContainer(order, widths, 200);
+    const dragged = dragColumnBoundary(fitted.unitId, fitted.name, 20);
+    expect(dragged.left + dragged.right).toBeCloseTo(fitted.unitId + fitted.name, 5);
   });
 });
