@@ -291,6 +291,28 @@ export const LONG_ORDER_COMMANDS = [
 
 const LONG_ORDER_LINE = new RegExp(`^\\s*@?\\s*(${LONG_ORDER_COMMANDS.join("|")})\\b`, "iu");
 
+/** Whether a single line (as typed, not necessarily trimmed) is one of the eleven month-long
+ *  orders - `@`-repeated or not, upper or lower case, exactly as `MOVEMENT_ORDER_LINE` is read. */
+export function isLongOrderLine(line: string): boolean {
+  return LONG_ORDER_LINE.test(line);
+}
+
+/**
+ * A unit's orders with any existing month-long order removed, so a newly chosen one replaces
+ * whichever was there rather than sitting alongside it - the general form of what
+ * `stripMovementOrderLines` already does for the three movement commands specifically. Kept as two
+ * functions rather than one: the planner only ever means to replace a movement order with another
+ * movement order, and reaching for the wider one there would let a planned route silently delete an
+ * unrelated PRODUCE it was never asked to touch.
+ */
+export function stripLongOrderLines(orders: string): string {
+  return orders
+    .split("\n")
+    .filter((line) => !LONG_ORDER_LINE.test(line))
+    .join("\n")
+    .trim();
+}
+
 /**
  * The month-long order a unit's orders currently carry, if the document has one - for a display
  * that wants to say what a unit is actually going to spend its month on, at a glance. Comments and
