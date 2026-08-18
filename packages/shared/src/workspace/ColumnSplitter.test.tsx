@@ -94,6 +94,19 @@ describe("ColumnSplitter markup", () => {
       'aria-valuenow="300"'
     );
   });
+
+  it("reports the full range the left column could be dragged to", () => {
+    const el = tag(markup({ widths: { name: 300, faction: 100 } }), "column-splitter-name-faction");
+    // Pair total 400, floor COLUMN_MIN_PX (36): min 36, max 364.
+    expect(el).toContain('aria-valuemin="36"');
+    expect(el).toContain('aria-valuemax="364"');
+  });
+
+  it("relaxes the range for a pair too narrow to give each side the full floor", () => {
+    const el = tag(markup({ widths: { name: 30, faction: 30 } }), "column-splitter-name-faction");
+    expect(el).toContain('aria-valuemin="30"');
+    expect(el).toContain('aria-valuemax="30"');
+  });
 });
 
 describe("ColumnSplitter keyboard handling", () => {

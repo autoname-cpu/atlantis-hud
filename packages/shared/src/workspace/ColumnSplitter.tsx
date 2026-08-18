@@ -1,6 +1,7 @@
 import type { KeyboardEvent, PointerEvent, RefObject } from "react";
 import { isTopDismissLayer, pushDismissLayer } from "../dismissStack";
 import {
+  COLUMN_MIN_PX,
   DEFAULT_COLUMN_WIDTH_PX,
   dragColumnBoundary,
   type ColumnWidths,
@@ -52,6 +53,9 @@ function gripClassName(dragging: boolean, atLimit: boolean): string {
  */
 export function ColumnSplitter({ left, right, columns, widths, onCommit }: ColumnSplitterProps) {
   const widthOf = (column: UnitColumn) => widths?.[column] ?? DEFAULT_COLUMN_WIDTH_PX[column];
+  // The pair's own floor - COLUMN_MIN_PX, or half the total for a pair too narrow to give each
+  // side the full floor, the same relaxation dragColumnBoundary itself applies.
+  const pairFloor = Math.min(COLUMN_MIN_PX, (widthOf(left) + widthOf(right)) / 2);
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) {
@@ -144,7 +148,11 @@ export function ColumnSplitter({ left, right, columns, widths, onCommit }: Colum
       aria-label={`Resize the ${left} column`}
       tabIndex={0}
       data-testid={`column-splitter-${left}-${right}`}
-      aria-valuemin={0}
+      // The same clamp dragColumnBoundary itself applies: the pair's own total, split so neither
+      // side can go below COLUMN_MIN_PX - or below half the total, for a pair too narrow to give
+      // each side the full floor.
+      aria-valuemin={pairFloor}
+      aria-valuemax={widthOf(left) + widthOf(right) - pairFloor}
       aria-valuenow={widthOf(left)}
       className="group absolute inset-y-0 -right-1.5 z-10 flex w-3 flex-none touch-none cursor-col-resize items-center justify-center pointer-events-auto focus-visible:outline focus-visible:outline-1 focus-visible:outline-brass"
       onPointerDown={onPointerDown}

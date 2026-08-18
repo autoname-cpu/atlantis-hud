@@ -21,6 +21,11 @@ export type ColumnReorderHandleProps = {
  * two different gestures on two different edges of the same cell, so neither has to guess which
  * one a press meant. `own` carries no handle at all (see `REORDERABLE_COLUMNS`): a 24px marker
  * column has no room for a grip, and nothing sensible to trade places with either.
+ *
+ * Mid-drag, the header cell itself slides with the pointer (a live `translateX`, found via
+ * `closest("th")` rather than a ref threaded down for this one purpose) - the same "the screen
+ * already shows it" posture `ColumnSplitter` takes writing straight to its `<col>` nodes, adapted
+ * to a gesture that moves a column rather than a boundary between two.
  */
 export function ColumnReorderHandle({ column, order, widths, onCommit }: ColumnReorderHandleProps) {
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -30,6 +35,10 @@ export function ColumnReorderHandle({ column, order, widths, onCommit }: ColumnR
     event.preventDefault();
     const startX = event.clientX;
     const startOrder = order;
+    // The enclosing header cell, found by a plain DOM walk rather than a ref threaded down from
+    // UnitTableDock: this handle already knows nothing about the table around it, and a `closest`
+    // call at the one moment it matters is simpler than a prop only this one purpose would need.
+    const headerCell = event.currentTarget.closest<HTMLElement>("th");
 
     const releaseSelection = guardSelection();
     const layer = pushDismissLayer();
@@ -38,7 +47,18 @@ export function ColumnReorderHandle({ column, order, widths, onCommit }: ColumnR
 
     const move = (moveEvent: globalThis.PointerEvent) => {
       moved = true;
-      committed = dragColumnOrder(startOrder, column, moveEvent.clientX - startX, widths);
+      const deltaX = moveEvent.clientX - startX;
+      committed = dragColumnOrder(startOrder, column, deltaX, widths);
+      // A dragged column has nowhere else to show where it is going until it is dropped -
+      // ColumnSplitter's own live write to the <col> nodes is the model: this is that same
+      // "mid-drag, the screen already shows it" posture, for a gesture that moves a column
+      // rather than a boundary. Raised above its neighbours so it reads as lifted, not just
+      // shifted underneath them.
+      if (headerCell) {
+        headerCell.style.transform = `translateX(${deltaX}px)`;
+        headerCell.style.zIndex = "30";
+        headerCell.style.boxShadow = "0 2px 6px rgba(0,0,0,0.35)";
+      }
     };
 
     // A press that never moved is a click, not a drag - nothing to commit, same posture
@@ -50,6 +70,11 @@ export function ColumnReorderHandle({ column, order, widths, onCommit }: ColumnR
       document.removeEventListener("keydown", onEscape, true);
       releaseSelection();
       layer();
+      if (headerCell) {
+        headerCell.style.transform = "";
+        headerCell.style.zIndex = "";
+        headerCell.style.boxShadow = "";
+      }
       if (commit && moved) {
         onCommit(committed);
       }
