@@ -419,6 +419,177 @@ describe("units", () => {
   });
 });
 
+describe("unitsByFaction", () => {
+  it("gives the player's own units their own group, first, coloured with the own token", () => {
+    const view = viewOf(
+      hex({
+        knowledge: "current",
+        ownUnitCount: 2,
+        foreignUnitCount: 0,
+        region: region({ units: [unit(), unit({ unitId: "901" })] })
+      })
+    );
+
+    expect(view.unitsByFaction).toEqual([
+      { factionId: "17", factionName: null, own: true, monster: false, count: 2, onGuard: false, color: "var(--color-unit-own)" }
+    ]);
+  });
+
+  it("gives each foreign faction its own group, not folded together", () => {
+    const view = viewOf(
+      hex({
+        knowledge: "current",
+        ownUnitCount: 0,
+        foreignUnitCount: 3,
+        region: region({
+          units: [
+            unit({ own: false, factionId: "95", factionName: "Borg TNG" }),
+            unit({ own: false, factionId: "95", factionName: "Borg TNG", unitId: "901" }),
+            unit({ own: false, factionId: "23", factionName: "The Elf", unitId: "902" })
+          ]
+        })
+      })
+    );
+
+    expect(view.unitsByFaction).toEqual([
+      {
+        factionId: "95",
+        factionName: "Borg TNG",
+        own: false,
+        monster: false,
+        count: 2,
+        onGuard: false,
+        color: "var(--color-unit-foreign)"
+      },
+      {
+        factionId: "23",
+        factionName: "The Elf",
+        own: false,
+        monster: false,
+        count: 1,
+        onGuard: false,
+        color: "var(--color-unit-foreign)"
+      }
+    ]);
+  });
+
+  it("colours a foreign faction by its declared attitude when the caller supplies one", () => {
+    const view = viewOf(
+      hex({
+        knowledge: "current",
+        ownUnitCount: 0,
+        foreignUnitCount: 1,
+        region: region({ units: [unit({ own: false, factionId: "95" })] })
+      }),
+      { factionColors: new Map([["95", "var(--color-attitude-hostile)"]]) }
+    );
+
+    expect(view.unitsByFaction[0].color).toBe("var(--color-attitude-hostile)");
+  });
+
+  it("falls back to the ordinary foreign colour for a faction not in the supplied map", () => {
+    const view = viewOf(
+      hex({
+        knowledge: "current",
+        ownUnitCount: 0,
+        foreignUnitCount: 1,
+        region: region({ units: [unit({ own: false, factionId: "95" })] })
+      }),
+      { factionColors: new Map([["23", "var(--color-attitude-ally)"]]) }
+    );
+
+    expect(view.unitsByFaction[0].color).toBe("var(--color-unit-foreign)");
+  });
+
+  it("marks the monster faction's own group, specifically, distinct from other foreigners", () => {
+    const view = viewOf(
+      hex({
+        knowledge: "current",
+        ownUnitCount: 0,
+        foreignUnitCount: 2,
+        region: region({
+          units: [
+            unit({ own: false, factionId: MONSTER_FACTION_ID, factionName: "Creatures" }),
+            unit({ own: false, factionId: "95", unitId: "901" })
+          ]
+        })
+      })
+    );
+
+    const monsterGroup = view.unitsByFaction.find((group) => group.factionId === MONSTER_FACTION_ID);
+    const otherGroup = view.unitsByFaction.find((group) => group.factionId === "95");
+    expect(monsterGroup?.monster).toBe(true);
+    expect(otherGroup?.monster).toBe(false);
+  });
+
+  it("collapses every concealed-faction unit into one group, since none has an id of its own", () => {
+    const view = viewOf(
+      hex({
+        knowledge: "current",
+        ownUnitCount: 0,
+        foreignUnitCount: 2,
+        region: region({
+          units: [
+            unit({ own: false, factionId: null, factionName: null }),
+            unit({ own: false, factionId: null, factionName: null, unitId: "901" })
+          ]
+        })
+      })
+    );
+
+    expect(view.unitsByFaction).toHaveLength(1);
+    expect(view.unitsByFaction[0]).toMatchObject({ factionId: "unknown", count: 2 });
+  });
+
+  it("respects the ownUnits toggle", () => {
+    const view = viewOf(hex({ knowledge: "current", ownUnitCount: 2, region: region({ units: [unit(), unit({ unitId: "901" })] }) }), {
+      badges: { ownUnits: false }
+    });
+    expect(view.unitsByFaction).toEqual([]);
+  });
+
+  it("respects the foreignUnits toggle", () => {
+    const view = viewOf(
+      hex({
+        knowledge: "current",
+        foreignUnitCount: 1,
+        region: region({ units: [unit({ own: false, factionId: "95" })] })
+      }),
+      { badges: { foreignUnits: false } }
+    );
+    expect(view.unitsByFaction).toEqual([]);
+  });
+
+  it("respects the monsters toggle, without hiding other foreigners", () => {
+    const view = viewOf(
+      hex({
+        knowledge: "current",
+        foreignUnitCount: 2,
+        region: region({
+          units: [
+            unit({ own: false, factionId: MONSTER_FACTION_ID }),
+            unit({ own: false, factionId: "95", unitId: "901" })
+          ]
+        })
+      }),
+      { badges: { monsters: false } }
+    );
+    expect(view.unitsByFaction.map((group) => group.factionId)).toEqual(["95"]);
+  });
+
+  it("never reports a group as guarding when the guard badge itself is off", () => {
+    const view = viewOf(
+      hex({
+        knowledge: "current",
+        ownUnitCount: 1,
+        region: region({ units: [unit({ onGuard: true })] })
+      }),
+      { badges: { guard: false } }
+    );
+    expect(view.unitsByFaction[0].onGuard).toBe(false);
+  });
+});
+
 describe("guard", () => {
   const guarded = (units: ReportUnit[]) =>
     viewOf(

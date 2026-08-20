@@ -29,6 +29,31 @@ import { hexPaint, terrainTexturePatternId, terrainTextureUrl } from "../mapHexV
  */
 export const MONSTER_FACTION_ID = "2";
 
+/** The key `unitsByFaction` groups a unit with no faction id at all under - a lair's own guardian,
+ *  say, whose report line is concealed entirely. There is no real id to key on individually, the
+ *  same reasoning `factionDirectory.ts`'s own default-attitude row rests on, so every concealed
+ *  unit in a hex collapses into this one group rather than one each. */
+export const UNKNOWN_FACTION_ID = "unknown";
+
+export type FactionUnitGroup = {
+  factionId: string;
+  factionName: string | null;
+  own: boolean;
+  /** Specifically `MONSTER_FACTION_ID`, not merely "concealed" - a theme wanting its own distinct
+   *  monster mark on top of this group still can. */
+  monster: boolean;
+  count: number;
+  onGuard: boolean;
+  /**
+   * This group's own colour, already resolved to a CSS value - `--color-unit-own` for the player's
+   * own units (there is no attitude to declare toward yourself), `HexViewOptions.factionColors`'s
+   * entry for this id when a caller supplied one, or `--color-unit-foreign` otherwise: the same
+   * undifferentiated "not mine" every theme already draws foreign units in, for a faction this
+   * pass has no declared attitude for at all.
+   */
+  color: string;
+};
+
 /** The six ways a road can run out of a flat-top hex. */
 export type RoadDirection = "n" | "ne" | "se" | "s" | "sw" | "nw";
 
@@ -98,6 +123,13 @@ export type HexView = {
    * still shows everybody standing in the hex.
    */
   units: { own: number; foreign: number; monster: number };
+  /**
+   * The same units, broken out one entry per faction present rather than folded into the three-way
+   * own/foreign/monster tally above - what a theme wanting to say "whose army, specifically" reads
+   * instead. Both are built from the same pass over the hex's units; a theme is free to use either,
+   * or ignore this one entirely, as five of the six currently do.
+   */
+  unitsByFaction: FactionUnitGroup[];
   /** Who holds the hex, own guards reported ahead of anyone else's. */
   guard: "own" | "foreign" | null;
   ships: number;
@@ -179,6 +211,16 @@ export type HexViewOptions = {
   /** The theme's `MapTheme.fogDamping`; 1 when absent, so a caller not drawing through a theme
    * (tests, tools) gets the shared fade whole. */
   fogDamping?: number;
+  /**
+   * Faction id to a CSS colour, for a theme that wants to say more about a foreign unit than
+   * "not mine" - Field Marks' own use, coloured by the attitude currently declared toward that
+   * faction (see `factionDirectory.ts`'s `ATTITUDE_COLORS`). Resolved to plain colour strings
+   * before reaching here rather than passed as `Attitude` values, so this shared module never has
+   * to import the attitude system just to read them back; a caller not drawing through a theme
+   * that cares (five of the six do not) simply omits it, and every group falls back to the plain
+   * own/foreign split every theme already draws.
+   */
+  factionColors?: ReadonlyMap<string, string> | null;
 };
 
 /** The shared fade scaled by a theme's damping, to three decimals - the one place this arithmetic lives. */
@@ -310,6 +352,64 @@ function guardOf(units: ReportUnit[]): "own" | "foreign" | null {
   return units.some((unit) => unit.onGuard) ? "foreign" : null;
 }
 
+/**
+ * The same units `guardOf` and the own/foreign/monster tally both read, broken out one entry per
+ * faction instead - own units first (there is only ever one such group), then everyone else in the
+ * order their first unit was seen. Concealed-faction units (no `factionId` at all) collapse into
+ * one `UNKNOWN_FACTION_ID` group together, for the reason that constant's own doc comment gives.
+ *
+ * Respects the same three badge toggles the traditional tally already does (`ownUnits`,
+ * `foreignUnits`, `monsters` - the last gating only the exact monster faction, the same subset
+ * relationship `buildHexView`'s own `units.monster` already has to `units.foreign`) and, for
+ * `onGuard` specifically, `guard` too - a group is never shown guarding when the guard badge
+ * itself is switched off.
+ */
+function unitsByFactionOf(
+  units: ReportUnit[],
+  badges: Record<BadgeName, boolean>,
+  factionColors: ReadonlyMap<string, string> | null | undefined
+): FactionUnitGroup[] {
+  const visible = units.filter((unit) => {
+    if (unit.own) {
+      return badges.ownUnits;
+    }
+    if (unit.factionId === MONSTER_FACTION_ID) {
+      return badges.foreignUnits && badges.monsters;
+    }
+    return badges.foreignUnits;
+  });
+
+  const groups = new Map<string, FactionUnitGroup>();
+  for (const unit of visible) {
+    const key = unit.own ? "own" : (unit.factionId ?? UNKNOWN_FACTION_ID);
+    const existing = groups.get(key);
+    if (existing) {
+      existing.count += 1;
+      existing.onGuard = existing.onGuard || (badges.guard && unit.onGuard);
+      continue;
+    }
+    const own = unit.own;
+    const monster = !own && unit.factionId === MONSTER_FACTION_ID;
+    const color = own
+      ? "var(--color-unit-own)"
+      : (unit.factionId && factionColors?.get(unit.factionId)) || "var(--color-unit-foreign)";
+    groups.set(key, {
+      factionId: unit.factionId ?? (own ? "own" : UNKNOWN_FACTION_ID),
+      factionName: own ? null : (unit.factionName ?? null),
+      own,
+      monster,
+      count: 1,
+      onGuard: badges.guard && unit.onGuard,
+      color
+    });
+  }
+  // Own first, if present, then insertion order (first unit seen per faction) for the rest -
+  // stable and predictable without needing to sort by anything the report does not already imply.
+  const own = groups.get("own");
+  const rest = [...groups.entries()].filter(([key]) => key !== "own").map(([, group]) => group);
+  return own ? [own, ...rest] : rest;
+}
+
 /** Whether anything the tally produces is wanted, so an unwanted pass is not made at all. */
 function anyStructureBadge(badges: Record<BadgeName, boolean>): boolean {
   return badges.roads || badges.ships || badges.buildings || badges.shafts || badges.lairs;
@@ -346,6 +446,7 @@ export function buildHexView(hex: HexNode, options: HexViewOptions): HexView {
       foreign,
       monster: badges.monsters ? monsters : 0
     },
+    unitsByFaction: unitsByFactionOf(units, badges, options.factionColors),
     guard: badges.guard ? guardOf(units) : null,
     ships: badges.ships ? structures.ships : 0,
     buildings: badges.buildings ? structures.buildings : 0,
