@@ -5,9 +5,8 @@ import {
   BADGE_SPECS,
   badgeHref,
   guardingGroup,
-  housePositions,
-  keepOf,
   nameLift,
+  settlementGlyph,
   shieldRow,
   workshopAnchors
 } from "./badges";
@@ -38,54 +37,40 @@ describe("badgeHref", () => {
   });
 });
 
-describe("keepOf", () => {
-  it("is the keep icon, alone, for a city", () => {
-    expect(keepOf("city")).toEqual({ key: "settlement-keep", houses: 0 });
+describe("settlementGlyph", () => {
+  it("draws the one settlement file, at its base size, for a village", () => {
+    expect(settlementGlyph("village")).toEqual({ key: "settlement", scale: 1 });
   });
 
-  it("is the house icon twice for a town", () => {
-    expect(keepOf("town")).toEqual({ key: "settlement-house", houses: 2 });
+  it("draws the same file larger for a town", () => {
+    const { key, scale } = settlementGlyph("town");
+    expect(key).toBe("settlement");
+    expect(scale).toBeGreaterThan(settlementGlyph("village").scale);
   });
 
-  it("is the house icon once for a village or an unknown tier", () => {
-    expect(keepOf("village")).toEqual({ key: "settlement-house", houses: 1 });
-    expect(keepOf(null)).toEqual({ key: "settlement-house", houses: 1 });
-  });
-});
-
-describe("housePositions", () => {
-  it("centres a single house", () => {
-    expect(housePositions(1)).toEqual([{ x: 0, y: -4 }]);
+  it("draws the same file larger again for a city", () => {
+    const { key, scale } = settlementGlyph("city");
+    expect(key).toBe("settlement");
+    expect(scale).toBeGreaterThan(settlementGlyph("town").scale);
   });
 
-  it("treats zero the same as one - keepOf never asks for zero, but nothing else picks the shape", () => {
-    expect(housePositions(0)).toEqual([{ x: 0, y: -4 }]);
-  });
-
-  it("stands two houses either side of centre", () => {
-    const positions = housePositions(2);
-    expect(positions).toHaveLength(2);
-    expect(positions[0].x).toBeLessThan(0);
-    expect(positions[1].x).toBeGreaterThan(0);
-  });
-
-  it("falls back to the two-house layout above two as well - keepOf never asks for more than two, but the shape still answers something for it", () => {
-    expect(housePositions(3)).toEqual(housePositions(2));
+  it("treats an unknown tier as a village, the smallest and most common case", () => {
+    expect(settlementGlyph(null)).toEqual(settlementGlyph("village"));
   });
 });
 
 describe("nameLift", () => {
-  it("lifts a city's name further, for the taller keep drawn under it", () => {
+  it("lifts a city's name furthest, for the largest icon drawn under it", () => {
     expect(nameLift("city")).toBe(-26);
   });
 
-  it("lifts a village or town's name the ordinary amount", () => {
-    expect(nameLift("village")).toBe(-15);
-    expect(nameLift("town")).toBe(-15);
+  it("lifts a town's name further than a village's, tracking its own larger icon", () => {
+    expect(nameLift("town")).toBeLessThan(nameLift("village"));
+    expect(nameLift("town")).toBeGreaterThan(nameLift("city"));
   });
 
-  it("treats an unnamed tier the same as village or town", () => {
-    expect(nameLift(null)).toBe(-15);
+  it("treats an unnamed tier the same as a village", () => {
+    expect(nameLift(null)).toBe(nameLift("village"));
   });
 });
 

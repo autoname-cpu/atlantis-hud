@@ -112,20 +112,27 @@ describe("fieldMarks.MarkLayer", () => {
     expect(marks([viewWith(BARE)])).not.toContain(`href="${badgeHref("ship")}"`);
   });
 
-  it("draws one house badge for a village and two for a town, none for an unnamed hex", () => {
+  it("draws one settlement badge, larger for a town than a village and larger again for a city", () => {
     const village = marks([
       viewWith({ ...BARE, settlement: { name: "Cadburg", tier: "village" } })
     ]);
-    expect([...village.matchAll(/data-badge="settlement-house"/g)]).toHaveLength(1);
+    const villageMatches = [...village.matchAll(/data-badge="settlement"[^>]*width="([\d.]+)"/g)];
+    expect(villageMatches).toHaveLength(1);
 
     const town = marks([viewWith({ ...BARE, settlement: { name: "Sesale", tier: "town" } })]);
-    expect([...town.matchAll(/data-badge="settlement-house"/g)]).toHaveLength(2);
+    const townMatches = [...town.matchAll(/data-badge="settlement"[^>]*width="([\d.]+)"/g)];
+    expect(townMatches).toHaveLength(1);
+    expect(Number(townMatches[0][1])).toBeGreaterThan(Number(villageMatches[0][1]));
+
+    const city = marks([viewWith({ ...BARE, settlement: { name: "Lonherford", tier: "city" } })]);
+    const cityMatches = [...city.matchAll(/data-badge="settlement"[^>]*width="([\d.]+)"/g)];
+    expect(cityMatches).toHaveLength(1);
+    expect(Number(cityMatches[0][1])).toBeGreaterThan(Number(townMatches[0][1]));
   });
 
-  it("draws the keep badge, not the house one, for a city", () => {
-    const city = marks([viewWith({ ...BARE, settlement: { name: "Lonherford", tier: "city" } })]);
-    expect(city).toContain(`href="${badgeHref("settlement-keep")}"`);
-    expect(city).not.toContain(`href="${badgeHref("settlement-house")}"`);
+  it("draws no settlement badge at all for an unnamed hex", () => {
+    const svg = marks([viewWith(BARE)]);
+    expect(svg).not.toContain('data-badge="settlement"');
   });
 
   it("gives each present faction its own tinted shield and count label", () => {
@@ -154,9 +161,17 @@ describe("fieldMarks.MarkLayer", () => {
     expect(svg).not.toContain('data-badge="unit"');
   });
 
-  it("bands buildings into workshop badges, reusing the settlement-house file", () => {
+  it("bands buildings into workshop badges, their own dedicated file", () => {
     const svg = marks([viewWith({ ...BARE, buildings: 5 })]);
-    expect([...svg.matchAll(/data-badge="settlement-house"/g)]).toHaveLength(2);
+    expect([...svg.matchAll(/data-badge="workshop"/g)]).toHaveLength(2);
+  });
+
+  it("never draws a workshop badge as the settlement one, or the reverse", () => {
+    const svg = marks([
+      viewWith({ ...BARE, settlement: { name: "Cadburg", tier: "village" }, buildings: 2 })
+    ]);
+    expect([...svg.matchAll(/data-badge="settlement"/g)]).toHaveLength(1);
+    expect([...svg.matchAll(/data-badge="workshop"/g)]).toHaveLength(1);
   });
 
   it("never draws the reserved gate or battle marks - this theme has no file for either", () => {

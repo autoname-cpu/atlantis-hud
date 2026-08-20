@@ -45,8 +45,8 @@ export const SHIELD_COUNT_DROP = 12.5;
  * declared attitude, not three. A single ink shape, any colour, is all either file needs to be.
  */
 export const BADGE_KEYS = [
-  "settlement-house",
-  "settlement-keep",
+  "settlement",
+  "workshop",
   "guard",
   "monster",
   "shaft",
@@ -62,25 +62,32 @@ export const BADGES_DIR = "/badges";
 export type BadgeSpec = {
   key: BadgeKey;
   file: string;
-  /** The square this image is drawn into, in radius-46 units - see the anchor it is drawn at. */
+  /** The square this image is drawn into, in radius-46 units - see the anchor it is drawn at.
+   *  For `settlement` specifically, this is the *village* size - town and city draw the same
+   *  file larger, via `settlementGlyph`'s own `scale`, rather than a different file each. */
   size: number;
   description: string;
 };
 
 export const BADGE_SPECS: Record<BadgeKey, BadgeSpec> = {
-  "settlement-house": {
-    key: "settlement-house",
-    file: "settlement-house.svg",
+  settlement: {
+    key: "settlement",
+    file: "settlement.svg",
     size: 16,
     description:
-      "A village's or town's settlement. Drawn once for a village and twice, side by side, for a " +
-      "town - and reused, scaled down, for a workshop band, so one file stands for all three."
+      "A hex's settlement, whatever its tier - one file, drawn larger for a town and larger " +
+      "again for a city (see settlementGlyph) rather than a different shape for each. Not the " +
+      "same file a workshop draws (see the `workshop` entry below): a settlement is who lives " +
+      "here, a workshop is what gets built there, and the two can both be true of the same hex."
   },
-  "settlement-keep": {
-    key: "settlement-keep",
-    file: "settlement-keep.svg",
-    size: 34,
-    description: "A city's settlement - the one tier that gets its own icon rather than a repeat."
+  workshop: {
+    key: "workshop",
+    file: "workshop.svg",
+    size: 12,
+    description:
+      "A production building - a mine, a sawmill, anything the report counts under \"buildings\" " +
+      "- drawn once per few buildings in a cascading band (see workshopAnchors). Deliberately its " +
+      "own file rather than a shrunk settlement icon: a mine is not a smaller village."
   },
   guard: {
     key: "guard",
@@ -130,28 +137,34 @@ export function badgeHref(key: BadgeKey): string {
   return `${BADGES_DIR}/${BADGE_SPECS[key].file}`;
 }
 
-export type SettlementGlyph = { key: BadgeKey; houses: number };
+export type SettlementGlyph = { key: "settlement"; scale: number };
 
-/** Same tiers Cartographer's Table draws, resolved to which file (and how many copies) to use. */
-export function keepOf(tier: SettlementTier | null): SettlementGlyph {
-  if (tier === "city") {
-    return { key: "settlement-keep", houses: 0 };
-  }
-  return { key: "settlement-house", houses: tier === "town" ? 2 : 1 };
+/** How much larger than a village's the same file is drawn for a town, and again for a city -
+ *  one icon, three sizes, rather than a different shape per tier the way an earlier version of
+ *  this theme (and a workshop badge borrowed from it) both did. */
+const SETTLEMENT_SCALE: Record<"village" | "town" | "city", number> = {
+  village: 1,
+  town: 1.5,
+  city: 2.2
+};
+
+/** Same three tiers Cartographer's Table draws, resolved to how large to draw the one settlement
+ *  file - an unnamed or unknown tier reads as a village, the smallest and most common case. */
+export function settlementGlyph(tier: SettlementTier | null): SettlementGlyph {
+  return { key: "settlement", scale: SETTLEMENT_SCALE[tier ?? "village"] };
 }
 
-export function housePositions(houses: number): Array<{ x: number; y: number }> {
-  if (houses <= 1) {
-    return [{ x: 0, y: -4 }];
-  }
-  return [
-    { x: -6, y: -3 },
-    { x: 6, y: -5 }
-  ];
-}
+const NAME_LIFT: Record<"village" | "town" | "city", number> = {
+  village: -15,
+  town: -19,
+  city: -26
+};
 
+/** How far above the settlement icon its name sits - lifted further for a town and further again
+ *  for a city, tracking `settlementGlyph`'s own growing scale so the name never crowds a larger
+ *  icon the way a fixed offset would. */
 export function nameLift(tier: SettlementTier | null): number {
-  return tier === "city" ? -26 : -15;
+  return NAME_LIFT[tier ?? "village"];
 }
 
 export type Shield = { key: string; count: number; x: number; color: string };

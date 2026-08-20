@@ -24,10 +24,9 @@ import {
   badgeHref,
   BADGE_SPECS,
   guardingGroup,
-  housePositions,
-  keepOf,
   MOCKUP_RADIUS,
   nameLift,
+  settlementGlyph,
   shieldRow,
   SHIELD_COUNT_DROP,
   workshopAnchors,
@@ -241,17 +240,8 @@ function Settlement({ view }: { view: HexView }) {
   if (!settlement) {
     return null;
   }
-  const glyph = keepOf(settlement.tier);
-  if (glyph.key === "settlement-keep") {
-    return <Badge badgeKey="settlement-keep" at={{ x: 0, y: -2 }} />;
-  }
-  return (
-    <>
-      {housePositions(glyph.houses).map((position, index) => (
-        <Badge key={index} badgeKey="settlement-house" at={position} />
-      ))}
-    </>
-  );
+  const glyph = settlementGlyph(settlement.tier);
+  return <Badge badgeKey={glyph.key} at={{ x: 0, y: -2 }} scale={glyph.scale} />;
 }
 
 function MarkLayer({ views }: LayerProps) {
@@ -273,9 +263,9 @@ function MarkLayer({ views }: LayerProps) {
 
               {view.ships > 0 && <Badge badgeKey="ship" at={ANCHORS.harbour} />}
 
-              {/* Workshops reuse the settlement house file, scaled down - see badges.ts. */}
+              {/* Its own file now - see badges.ts's own note on why a mine is not a smaller village. */}
               {workshopAnchors(view.buildings).map((position, index) => (
-                <Badge key={index} badgeKey="settlement-house" at={position} scale={0.7} />
+                <Badge key={index} badgeKey="workshop" at={position} />
               ))}
 
               <Settlement view={view} />

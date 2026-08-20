@@ -2,8 +2,8 @@
 
 `Field Marks (image icons)` is a new map theme, selectable in **Settings → Global → map theme**
 alongside the five shipped designs. It draws the same terrain and roads as Cartographer's Table,
-but every settlement, unit group, guard, monster, shaft, lair and ship is an external image file
-instead of a hand-drawn shape - the eight files below.
+but every settlement, workshop, unit group, guard, monster, shaft, lair and ship is an external
+image file instead of a hand-drawn shape - the eight files below.
 
 Nothing else changes: the four other themes are untouched, and this one is just another item in
 the picker. Select it once files start arriving to see how they look; leave anything out and that
@@ -51,8 +51,8 @@ different icon file could work around.
 
 | # | File | Size* | What it is |
 |---|------|------|------------|
-| 1 | `settlement-house.svg` | 16 | A village's or town's settlement. Drawn once for a village, twice side by side for a town, and reused smaller for a workshop band - one file covers all three. |
-| 2 | `settlement-keep.svg` | 34 | A city's settlement - towers, walls, something that reads as fortified. The one tier with its own icon. |
+| 1 | `settlement.svg` | 16 | A hex's settlement - one file for all three tiers. Drawn once, larger for a town and larger again for a city, rather than a different shape per tier. |
+| 2 | `workshop.svg` | 12 | A production building - a mine, a sawmill, anything the report counts under "buildings" - drawn once per few buildings in a small cascading band. Its own icon, distinct from a settlement: a mine is not a smaller village. |
 | 3 | `guard.svg` | 20 | A banner or shield for whoever is guarding the hex - one file, tinted to that faction's own colour at paint time. |
 | 4 | `monster.svg` | 14 | A claw mark, a paw print, anything that reads "something wild is here" at a glance - a presence marker, not a specific creature. Not tinted - this one stays whatever single colour you draw it in. |
 | 5 | `shaft.svg` | 16 | A shaft down to the underworld - a ladder, a hole, a mine-shaft silhouette. |
@@ -62,11 +62,14 @@ different icon file could work around.
 
 \* Size is the square the icon is drawn into, in the map's own internal units at the default zoom -
 not pixels on screen, since the whole hex scales with the map. Treat it as a *relative* size: item
-2 (the keep) should read as roughly twice the width of item 8 (a unit shield), item 3 (guard)
-somewhat larger than item 8 again, and so on down the table. Exact pixel-perfect matching to these
-numbers is not necessary - the app clamps every file to its own square regardless of what the file's
-internal `viewBox` says, so a shape drawn too large or small inside its own square will still fit,
-just proportioned differently than intended.
+1 (settlement, at its base village size) should read as noticeably smaller than item 3 (guard),
+which in turn should read smaller than item 7 (ship) - and so on down the table. Exact pixel-perfect
+matching to these numbers is not necessary - the app clamps every file to its own square regardless
+of what the file's internal `viewBox` says, so a shape drawn too large or small inside its own
+square will still fit, just proportioned differently than intended. The settlement file specifically
+is also drawn 1.5x larger for a town and 2.2x larger for a city, straight off the one file - nothing
+extra to draw for either, just leave the shape simple enough that it still reads clearly once
+enlarged.
 
 ## What is deliberately not on this list
 
