@@ -679,7 +679,8 @@ describe("the units table's stored column order", () => {
     "skills",
     "items",
     "structure",
-    "longOrder"
+    "longOrder",
+    "flags"
   ];
 
   it("starts out null, meaning the shipped UNIT_COLUMNS order", () => {

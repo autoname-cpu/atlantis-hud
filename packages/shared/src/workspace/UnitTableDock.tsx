@@ -14,7 +14,12 @@ import {
 } from "react";
 import type { HexNode } from "../hexMapModel";
 import { unitsForHex } from "../hexMapModel";
-import { describeMenBriefly, whyEstimated } from "../unitComposition";
+import {
+  describeMenBriefly,
+  unitFlagsBriefly,
+  unitFlagsInFull,
+  whyEstimated
+} from "../unitComposition";
 import {
   DEFAULT_SORT,
   UNIT_COLUMNS,
@@ -502,7 +507,8 @@ const COLUMN_LABELS: Partial<Record<UnitColumn, string>> = {
   skills: "Skills",
   items: "Items",
   structure: "Structure",
-  longOrder: "Long order"
+  longOrder: "Long order",
+  flags: "Flags"
 };
 
 const SORTABLE_COLUMNS: ReadonlySet<UnitColumn> = new Set<UnitColumn>([
@@ -785,6 +791,11 @@ function UnitRow({
     longOrder: (
       <Td className="truncate" title={longOrder ?? undefined}>
         {unit.own ? (longOrder ?? <span className="text-danger">—</span>) : ""}
+      </Td>
+    ),
+    flags: (
+      <Td className="truncate tracking-wide" title={unitFlagsInFull(unit) || undefined}>
+        {unitFlagsBriefly(unit)}
       </Td>
     )
   };

@@ -1,7 +1,7 @@
 import type { ReportUnit } from "@atlantis/core-client";
 import { aReportUnit } from "@atlantis/core-client";
 import { describe, expect, it } from "vitest";
-import { describeMen, describeMenBriefly, whyEstimated } from "./unitComposition";
+import { describeMen, describeMenBriefly, unitFlagLetters, unitFlagsBriefly, unitFlagsInFull, whyEstimated } from "./unitComposition";
 
 const unit = (overrides: Partial<ReportUnit>): ReportUnit => aReportUnit({ men: 0, ...overrides });
 
@@ -68,5 +68,58 @@ describe("whyEstimated", () => {
   it("explains a guess and stays quiet about a count", () => {
     expect(whyEstimated(unit({ menEstimated: true }))).toMatch(/estimated/);
     expect(whyEstimated(unit({ menEstimated: false }))).toBeUndefined();
+  });
+});
+
+describe("unitFlagLetters", () => {
+  it("reads Guard from onGuard, not from the flags array", () => {
+    const guarding = unit({ onGuard: true, flags: [] });
+    expect(unitFlagLetters(guarding).find((entry) => entry.letter === "G")?.active).toBe(true);
+  });
+
+  it("reads Tax, Avoid, Behind and Hold from the report's own flag words", () => {
+    const busy = unit({ flags: ["taxing", "avoiding", "behind", "holding"] });
+    const active = unitFlagLetters(busy)
+      .filter((entry) => entry.active)
+      .map((entry) => entry.letter);
+    expect(active.sort()).toEqual(["A", "B", "H", "T"]);
+  });
+
+  it("is inactive across the board for a unit with none of the five", () => {
+    const plain = unit({ onGuard: false, flags: [] });
+    expect(unitFlagLetters(plain).every((entry) => !entry.active)).toBe(true);
+  });
+
+  it("always returns the same five letters, in the same order, active or not", () => {
+    expect(unitFlagLetters(unit({}))
+      .map((entry) => entry.letter))
+      .toEqual(["G", "T", "A", "B", "H"]);
+  });
+
+  it("ignores a flag word the five do not cover", () => {
+    const revealing = unit({ flags: ["revealing faction"] });
+    expect(unitFlagLetters(revealing).every((entry) => !entry.active)).toBe(true);
+  });
+});
+
+describe("unitFlagsBriefly", () => {
+  it("concatenates only the active letters, in the fixed order", () => {
+    const busy = unit({ onGuard: true, flags: ["behind"] });
+    expect(unitFlagsBriefly(busy)).toBe("GB");
+  });
+
+  it("is empty for a unit with nothing active", () => {
+    expect(unitFlagsBriefly(unit({}))).toBe("");
+  });
+});
+
+describe("unitFlagsInFull", () => {
+  it("spells the active flags out in full, comma-separated", () => {
+    const busy = unit({ onGuard: true, flags: ["behind"] });
+    expect(unitFlagsInFull(busy)).toBe("Guard, Behind");
+  });
+
+  it("is empty for a unit with nothing active", () => {
+    expect(unitFlagsInFull(unit({}))).toBe("");
   });
 });

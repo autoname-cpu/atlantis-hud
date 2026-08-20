@@ -172,7 +172,8 @@ export const UNIT_COLUMNS = [
   "skills",
   "items",
   "structure",
-  "longOrder"
+  "longOrder",
+  "flags"
 ] as const;
 
 export type UnitColumn = (typeof UNIT_COLUMNS)[number];
@@ -189,7 +190,8 @@ export const DEFAULT_COLUMN_WIDTH_PX: Record<UnitColumn, number> = {
   skills: 220,
   items: 220,
   structure: 72,
-  longOrder: 140
+  longOrder: 140,
+  flags: 60
 };
 
 export type ColumnWidths = Partial<Record<UnitColumn, number>>;
