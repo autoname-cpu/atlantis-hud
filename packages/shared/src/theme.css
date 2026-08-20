@@ -106,9 +106,18 @@
   --color-attitude-neutral: #f0c22a;
   --color-attitude-friendly: #35b872;
   --color-attitude-ally: #3d8ff2;
-  /* Not --color-ink: that token also carries ordinary text, which reads noticeably greyer than
-     true white once sitting next to these four saturated, pure hues - a separate, brighter token
-     for exactly this one purpose (see hexView.ts's own note on why "own" needs a colour at all). */
+  /*
+   * Not --color-ink: that token also carries ordinary text, which reads noticeably greyer than
+   * true white once sitting next to these four saturated, pure hues - a separate, brighter token
+   * for exactly this one purpose (see hexView.ts's own note on why "own" needs a colour at all).
+   *
+   * The same value in both this block and the light one below, deliberately not swapped the way
+   * every other token here is: this colour is only ever used to tint a map icon drawn over
+   * terrain, never against the app's own light or dark chrome the way ordinary text is (the units
+   * table's own "is this mine" colouring is a separate mechanism, the plain text-ink class, and
+   * never reads this token at all) - and terrain does not itself repaint when the app switches
+   * theme, so there is nothing here for a second value to adapt to.
+   */
   --color-attitude-self: #f5f7fa;
 
   /*
@@ -215,9 +224,10 @@
   --color-attitude-neutral: #a67e14;
   --color-attitude-friendly: #1f7a4d;
   --color-attitude-ally: #1c66b3;
-  /* Same reasoning as the dark block's own note: a dedicated token, not --color-ink, reads
-     cleanly as "unmistakably yours" against the four saturated hues beside it. */
-  --color-attitude-self: #1a1f26;
+  /* Same value as the dark theme's own block above, deliberately not darkened for a light
+     ground - see that block's own note on why: this only ever tints a map icon over terrain,
+     which does not itself repaint when the app switches theme. */
+  --color-attitude-self: #f5f7fa;
 
   /* Same paper yellow as the dark theme: it reads on parchment as well as on the dark ground. */
   --color-note: #f2d27a;
