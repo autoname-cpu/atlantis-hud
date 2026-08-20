@@ -101,11 +101,11 @@
     meanings elsewhere (a validation error, a stale value, a success state, the active selection),
     and an attitude is none of those - it deserves not to be read as one by coincidence.
   */
-  --color-attitude-hostile: #d94f4f;
-  --color-attitude-unfriendly: #d97f3c;
-  --color-attitude-neutral: #d9b23c;
-  --color-attitude-friendly: #4caf7d;
-  --color-attitude-ally: #4f8fd9;
+  --color-attitude-hostile: #e6483f;
+  --color-attitude-unfriendly: #f2822f;
+  --color-attitude-neutral: #f0c22a;
+  --color-attitude-friendly: #35b872;
+  --color-attitude-ally: #3d8ff2;
 
   /*
     A manual hex note's pin and tag (ah-o1t.3): warm paper yellow, distinct from every terrain and
@@ -206,11 +206,11 @@
   --color-settlement: #8a6d3b;
 
   /* Same five, darkened for a light ground - see the dark block's own doc comment. */
-  --color-attitude-hostile: #b8433f;
-  --color-attitude-unfriendly: #b8672e;
-  --color-attitude-neutral: #a8862c;
-  --color-attitude-friendly: #2f8c5c;
-  --color-attitude-ally: #2470a8;
+  --color-attitude-hostile: #c23830;
+  --color-attitude-unfriendly: #d1701a;
+  --color-attitude-neutral: #a67e14;
+  --color-attitude-friendly: #1f7a4d;
+  --color-attitude-ally: #1c66b3;
 
   /* Same paper yellow as the dark theme: it reads on parchment as well as on the dark ground. */
   --color-note: #f2d27a;

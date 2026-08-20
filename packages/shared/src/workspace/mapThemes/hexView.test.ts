@@ -431,7 +431,7 @@ describe("unitsByFaction", () => {
     );
 
     expect(view.unitsByFaction).toEqual([
-      { factionId: "17", factionName: null, own: true, monster: false, count: 2, onGuard: false, color: "var(--color-unit-own)" }
+      { factionId: "17", factionName: null, own: true, monster: false, count: 2, onGuard: false, color: "var(--color-ink)" }
     ]);
   });
 
