@@ -425,3 +425,55 @@ describe("MapCanvas trade arrow", () => {
     expect(draw()).not.toContain('data-testid="trade-arrow"');
   });
 });
+
+describe("factionColors, threaded through to whichever theme reads unitsByFaction", () => {
+  /** A minimal theme that stamps the colour resolved for the first view's first foreign group -
+   *  not the shared `probe()`, which only ever announces a view count and would need widening for
+   *  every test in this file just to serve this one. */
+  function colorProbe(): MapTheme {
+    return {
+      id: "color-probe",
+      label: "Color probe",
+      fogDamping: 1,
+      Defs: () => null,
+      TerrainLayer: () => null,
+      RoadLayer: () => null,
+      MarkLayer: (props: LayerProps) => (
+        <g data-foreign-color={props.views[0]?.unitsByFaction.find((group) => !group.own)?.color} />
+      )
+    };
+  }
+
+  function drawWithColors(factionColors?: ReadonlyMap<string, string> | null): string {
+    return renderToStaticMarkup(
+      <MapCanvas
+        gameId={null}
+        model={model}
+        theme={colorProbe()}
+        level={1}
+        selectedRegionId={null}
+        selectionEpoch={0}
+        onSelectRegion={() => {}}
+        showStaleness
+        showTextures={false}
+        badges={allBadges(true)}
+        factionColors={factionColors}
+      />
+    );
+  }
+
+  it("resolves a foreign faction's own colour when factionColors names it", () => {
+    const svg = drawWithColors(new Map([["95", "var(--color-attitude-hostile)"]]));
+    expect(svg).toContain('data-foreign-color="var(--color-attitude-hostile)"');
+  });
+
+  it("falls back to the plain foreign token when factionColors is absent entirely", () => {
+    const svg = drawWithColors(undefined);
+    expect(svg).toContain('data-foreign-color="var(--color-unit-foreign)"');
+  });
+
+  it("falls back to the plain foreign token for a faction factionColors does not name", () => {
+    const svg = drawWithColors(new Map([["some-other-id", "var(--color-attitude-ally)"]]));
+    expect(svg).toContain('data-foreign-color="var(--color-unit-foreign)"');
+  });
+});

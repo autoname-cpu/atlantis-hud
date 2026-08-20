@@ -25,7 +25,9 @@ import {
   type HexMapModel
 } from "../hexMapModel";
 import {
+  ATTITUDE_COLORS,
   buildFactionDirectory,
+  DEFAULT_ATTITUDE_ID,
   type Attitude,
   type FactionDirectoryEntry
 } from "../factionDirectory";
@@ -2233,6 +2235,21 @@ export function AppShell({
     [factionDirectory]
   );
 
+  /** `factionAttitudes` resolved to plain CSS colour strings, for anything that wants the colour
+   *  itself rather than the attitude behind it - Field Marks' own unit and guard icons, via
+   *  `MapCanvas`'s `factionColors` prop and `HexViewOptions.factionColors` beyond it. The default
+   *  attitude row (id "default") is never a real faction and is dropped here - nothing on the map
+   *  is drawn "as the default", only as itself or as a specific faction. */
+  const factionColors = useMemo<Map<string, string>>(
+    () =>
+      new Map(
+        factionDirectory
+          .filter((entry) => entry.id !== DEFAULT_ATTITUDE_ID)
+          .map((entry) => [entry.id, ATTITUDE_COLORS[entry.attitude]])
+      ),
+    [factionDirectory]
+  );
+
   /** Writes (or replaces) one DECLARE line - see `writeDeclaredAttitude`'s own doc comment for
    *  where in the document it lands and why. `factionId` is a real id, or the literal `"default"`
    *  for a changed default attitude - the Factions panel does not currently expose the latter, but
@@ -2970,6 +2987,7 @@ export function AppShell({
           showStaleness={layers.staleness}
           showTextures={showTextures}
           badges={badges}
+          factionColors={factionColors}
           route={chooseRouteOverlay({
             movementLayerOn: layers.movement,
             plannerArmed: planner.armed,

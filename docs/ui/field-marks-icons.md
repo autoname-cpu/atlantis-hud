@@ -3,7 +3,7 @@
 `Field Marks (image icons)` is a new map theme, selectable in **Settings → Global → map theme**
 alongside the five shipped designs. It draws the same terrain and roads as Cartographer's Table,
 but every settlement, unit group, guard, monster, shaft, lair and ship is an external image file
-instead of a hand-drawn shape - the eleven files below.
+instead of a hand-drawn shape - the eight files below.
 
 Nothing else changes: the four other themes are untouched, and this one is just another item in
 the picker. Select it once files start arriving to see how they look; leave anything out and that
@@ -28,52 +28,42 @@ shown at on the hex.
 
 ## Colour
 
-Nine of the eleven files are drawn in whatever single ink colour you like - a dark, saturated line
-or fill reads best against the parchment terrain underneath, in the spirit of the other themes'
-line art. These nine do **not** need to match a specific hex value.
+**Every file is drawn in whatever single ink colour you like.** None of the eight needs to match a
+specific hex value, and none needs a second, differently-coloured copy of itself the way an earlier
+version of this brief asked for.
 
-**Five files are the exception and must be pre-coloured exactly as given below.** Colour is how the
-map tells "yours" from "somebody else's" apart, and this theme has no code-side tinting - the file
-itself carries the colour, so `unit-own.svg` and `unit-foreign.svg` need to be the same shape in two
-different files, not one file swapped by CSS:
+`unit.svg` and `guard.svg` specifically are tinted automatically, at paint time, to whichever
+faction they are being drawn for - your own colour for your own units, or the attitude currently
+declared toward whoever else is standing there (see the Factions panel), five shades from red
+(Hostile) through to blue (Ally). This works through an SVG masking technique: only the file's own
+*shape* matters (which pixels are opaque, which are transparent), not what colour those opaque
+pixels happen to be drawn in - so a black shape and a purple shape behave identically once the app
+tints them. Draw either file in anything you like; a mid-to-dark, reasonably saturated ink still
+reads clearest while you are looking at the raw file itself, before the app ever recolours it.
 
-| File               | Colour    |
-| ------------------- | --------- |
-| `guard-own.svg`     | `#4caf7d` (green) |
-| `guard-foreign.svg` | `#5ec8f0` (blue) |
-| `unit-own.svg`      | `#4caf7d` (green) |
-| `unit-foreign.svg`  | `#5ec8f0` (blue) |
-| `unit-monster.svg`  | `#f07070` (red) |
+One consequence worth knowing: this needs a Chromium- or WebKit-based renderer (the app's own
+Tauri desktop shell, and most desktop browsers). Older Firefox releases do not implement the
+specific masking mode this relies on, and would show `unit`/`guard` as solid coloured squares
+instead of the shape you drew - a real gap on that one engine, not a bug, and not something a
+different icon file could work around.
 
-These are the same three colours the other themes already use for own/foreign/monster, so a hex
-carrying both a guard banner and a unit shield in this theme reads the same allegiance at a glance
-as it would in any other.
-
-One limitation worth knowing: the app has a separate light/dark interface theme, and these five
-colours are fixed regardless of which one is active. If that turns out to matter once you see it
-in place, it is solvable later (two colour variants per file, or a masking technique instead of
-flat colour) - just not the first-pass plan.
-
-## The eleven files
+## The eight files
 
 | # | File | Size* | What it is |
 |---|------|------|------------|
 | 1 | `settlement-house.svg` | 16 | A village's or town's settlement. Drawn once for a village, twice side by side for a town, and reused smaller for a workshop band - one file covers all three. |
 | 2 | `settlement-keep.svg` | 34 | A city's settlement - towers, walls, something that reads as fortified. The one tier with its own icon. |
-| 3 | `guard-own.svg` | 20 | A banner or shield for a guard order held by this faction. **Colour: `#4caf7d`.** |
-| 4 | `guard-foreign.svg` | 20 | The same mark for a guard held by anybody else. **Colour: `#5ec8f0`.** |
-| 5 | `monster.svg` | 14 | A claw mark, a paw print, anything that reads "something wild is here" at a glance - a presence marker, not a specific creature. |
-| 6 | `shaft.svg` | 16 | A shaft down to the underworld - a ladder, a hole, a mine-shaft silhouette. |
-| 7 | `lair.svg` | 16 | A monster lair - a cave mouth, a dark opening. |
-| 8 | `ship.svg` | 22 | A harbour with something afloat - a simple sail or hull silhouette. |
-| 9 | `unit-own.svg` | 12 | A small shield or emblem for this faction's own units, sitting under a printed count. **Colour: `#4caf7d`.** |
-| 10 | `unit-foreign.svg` | 12 | The same shield for another faction's units. **Colour: `#5ec8f0`.** |
-| 11 | `unit-monster.svg` | 12 | The same shield again for a monster faction's units. **Colour: `#f07070`.** |
+| 3 | `guard.svg` | 20 | A banner or shield for whoever is guarding the hex - one file, tinted to that faction's own colour at paint time. |
+| 4 | `monster.svg` | 14 | A claw mark, a paw print, anything that reads "something wild is here" at a glance - a presence marker, not a specific creature. Not tinted - this one stays whatever single colour you draw it in. |
+| 5 | `shaft.svg` | 16 | A shaft down to the underworld - a ladder, a hole, a mine-shaft silhouette. |
+| 6 | `lair.svg` | 16 | A monster lair - a cave mouth, a dark opening. |
+| 7 | `ship.svg` | 22 | A harbour with something afloat - a simple sail or hull silhouette. |
+| 8 | `unit.svg` | 12 | One of the south-edge unit-group shields, sitting under a printed count - one file, one per faction present in the hex, each tinted to that faction's own colour at paint time. |
 
 \* Size is the square the icon is drawn into, in the map's own internal units at the default zoom -
 not pixels on screen, since the whole hex scales with the map. Treat it as a *relative* size: item
-2 (the keep) should read as roughly twice the width of item 9 (a unit shield), item 3/4 (guard)
-somewhat larger than item 9 again, and so on down the table. Exact pixel-perfect matching to these
+2 (the keep) should read as roughly twice the width of item 8 (a unit shield), item 3 (guard)
+somewhat larger than item 8 again, and so on down the table. Exact pixel-perfect matching to these
 numbers is not necessary - the app clamps every file to its own square regardless of what the file's
 internal `viewBox` says, so a shape drawn too large or small inside its own square will still fit,
 just proportioned differently than intended.

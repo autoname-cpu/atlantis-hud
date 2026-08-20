@@ -138,6 +138,10 @@ type MapCanvasProps = {
   showTextures: boolean;
   /** Which marks the themes may draw over the terrain, one flag per kind. */
   badges: Record<BadgeName, boolean>;
+  /** Faction id to a CSS colour, threaded straight through to `HexViewOptions.factionColors` - see
+   *  its own doc comment. Only Field Marks currently reads it; every other theme ignores the field
+   *  entirely, so an absent map here changes nothing for them. */
+  factionColors?: ReadonlyMap<string, string> | null;
   /**
    * The movement line to draw, whatever its source - the planner's preview or a written order.
    * Solid through the hexes the coming month covers, dotted for the rest; a null `solidSteps`
@@ -194,6 +198,7 @@ export function MapCanvas({
   showStaleness,
   showTextures,
   badges,
+  factionColors = null,
   route = null,
   arrow = null,
   routeRisk = [],
@@ -251,8 +256,8 @@ export function MapCanvas({
    * the rest.
    */
   const viewOptions = useMemo(
-    () => ({ showStaleness, showTextures, badges, fogDamping: theme.fogDamping }),
-    [showStaleness, showTextures, badges, theme.fogDamping]
+    () => ({ showStaleness, showTextures, badges, fogDamping: theme.fogDamping, factionColors }),
+    [showStaleness, showTextures, badges, theme.fogDamping, factionColors]
   );
   const allViews = useMemo(() => buildHexViews(onLevel, viewOptions), [onLevel, viewOptions]);
   // The knowledge buckets are cut from that one pass rather than built again from `hexLayers`:
