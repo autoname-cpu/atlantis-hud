@@ -101,11 +101,15 @@
     meanings elsewhere (a validation error, a stale value, a success state, the active selection),
     and an attitude is none of those - it deserves not to be read as one by coincidence.
   */
-  --color-attitude-hostile: #e6483f;
-  --color-attitude-unfriendly: #f2822f;
+  --color-attitude-hostile: #e0201f;
+  --color-attitude-unfriendly: #f2790a;
   --color-attitude-neutral: #f0c22a;
   --color-attitude-friendly: #35b872;
   --color-attitude-ally: #3d8ff2;
+  /* Not --color-ink: that token also carries ordinary text, which reads noticeably greyer than
+     true white once sitting next to these four saturated, pure hues - a separate, brighter token
+     for exactly this one purpose (see hexView.ts's own note on why "own" needs a colour at all). */
+  --color-attitude-self: #f5f7fa;
 
   /*
     A manual hex note's pin and tag (ah-o1t.3): warm paper yellow, distinct from every terrain and
@@ -206,11 +210,14 @@
   --color-settlement: #8a6d3b;
 
   /* Same five, darkened for a light ground - see the dark block's own doc comment. */
-  --color-attitude-hostile: #c23830;
-  --color-attitude-unfriendly: #d1701a;
+  --color-attitude-hostile: #b91c1c;
+  --color-attitude-unfriendly: #c2660a;
   --color-attitude-neutral: #a67e14;
   --color-attitude-friendly: #1f7a4d;
   --color-attitude-ally: #1c66b3;
+  /* Same reasoning as the dark block's own note: a dedicated token, not --color-ink, reads
+     cleanly as "unmistakably yours" against the four saturated hues beside it. */
+  --color-attitude-self: #1a1f26;
 
   /* Same paper yellow as the dark theme: it reads on parchment as well as on the dark ground. */
   --color-note: #f2d27a;

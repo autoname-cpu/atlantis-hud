@@ -45,14 +45,14 @@ export type FactionUnitGroup = {
   count: number;
   onGuard: boolean;
   /**
-   * This group's own colour, already resolved to a CSS value - `--color-ink` (the app's own
-   * "brightest plain text" token, not `--color-unit-own`) for the player's own units, since there
-   * is no attitude to declare toward yourself and `--color-unit-own`'s blue reads as indistinguishable
-   * from `--color-attitude-ally`'s at a glance - the two are meant to answer different questions
-   * ("is this mine" versus "how do I feel about them") and a theme drawing them the same shade
-   * defeats that. `HexViewOptions.factionColors`'s entry for this id when a caller supplied one, or
-   * `--color-unit-foreign` otherwise: the same undifferentiated "not mine" every theme already
-   * draws foreign units in, for a faction this pass has no declared attitude for at all.
+   * This group's own colour, already resolved to a CSS value - `--color-attitude-self` for the
+   * player's own units, a token dedicated to this one purpose rather than `--color-ink` (ordinary
+   * text - reads noticeably greyer once sitting next to four saturated attitude hues) or
+   * `--color-unit-own` (a blue near-indistinguishable from `--color-attitude-ally`'s own shade,
+   * defeating the point of the two answering different questions - "is this mine" versus "how do
+   * I feel about them"). `HexViewOptions.factionColors`'s entry for this id when a caller supplied
+   * one, or `--color-unit-foreign` otherwise: the same undifferentiated "not mine" every theme
+   * already draws foreign units in, for a faction this pass has no declared attitude for at all.
    */
   color: string;
 };
@@ -394,7 +394,7 @@ function unitsByFactionOf(
     const own = unit.own;
     const monster = !own && unit.factionId === MONSTER_FACTION_ID;
     const color = own
-      ? "var(--color-ink)"
+      ? "var(--color-attitude-self)"
       : (unit.factionId && factionColors?.get(unit.factionId)) || "var(--color-unit-foreign)";
     groups.set(key, {
       factionId: unit.factionId ?? (own ? "own" : UNKNOWN_FACTION_ID),

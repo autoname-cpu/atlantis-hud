@@ -73,10 +73,10 @@ describe("fieldMarks.MarkLayer", () => {
 
   it("draws one guard badge, tinted the guarding group's own colour", () => {
     const own = marks([
-      viewWith({ ...BARE, unitsByFaction: [group({ factionId: "own", own: true, onGuard: true, color: "var(--color-ink)" })] })
+      viewWith({ ...BARE, unitsByFaction: [group({ factionId: "own", own: true, onGuard: true, color: "var(--color-attitude-self)" })] })
     ]);
     expect(own).toContain('data-badge="guard"');
-    expect(own).toContain('fill="var(--color-ink)"');
+    expect(own).toContain('fill="var(--color-attitude-self)"');
 
     const hostile = marks([
       viewWith({ ...BARE, unitsByFaction: [group({ onGuard: true, color: "var(--color-attitude-hostile)" })] })
@@ -133,7 +133,7 @@ describe("fieldMarks.MarkLayer", () => {
       viewWith({
         ...BARE,
         unitsByFaction: [
-          group({ factionId: "own", own: true, count: 5, color: "var(--color-ink)" }),
+          group({ factionId: "own", own: true, count: 5, color: "var(--color-attitude-self)" }),
           group({ factionId: "95", count: 2, color: "var(--color-attitude-hostile)" }),
           group({ factionId: "23", count: 1, color: "var(--color-attitude-ally)" })
         ]
@@ -141,7 +141,7 @@ describe("fieldMarks.MarkLayer", () => {
     ]);
     const shields = [...svg.matchAll(/data-badge="unit"/g)];
     expect(shields).toHaveLength(3);
-    expect(svg).toContain('fill="var(--color-ink)"');
+    expect(svg).toContain('fill="var(--color-attitude-self)"');
     expect(svg).toContain('fill="var(--color-attitude-hostile)"');
     expect(svg).toContain('fill="var(--color-attitude-ally)"');
     expect(svg).toContain(">5<");
