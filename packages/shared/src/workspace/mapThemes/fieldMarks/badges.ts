@@ -10,7 +10,7 @@
  * even though several are the same numbers Cartographer's Table settled on for the same bearings.
  */
 
-import type { SettlementTier } from "../hexView";
+import type { FactionUnitGroup, SettlementTier } from "../hexView";
 
 export const MOCKUP_RADIUS = 46;
 
@@ -37,19 +37,22 @@ export const SHIELD_COUNT_DROP = 12.5;
  * `docs/ui/field-marks-icons.md` for the full brief (exact pixel export sizes, style notes, and
  * one worked example) a player draws from. A file that has not arrived yet simply draws nothing:
  * an `<image>` with no source paints an empty square, never a broken-image glyph.
+ *
+ * `unit` and `guard` are single files, not one pre-coloured copy per allegiance the way an earlier
+ * version of this theme drew them: both are now tinted at paint time from a `FactionUnitGroup`'s
+ * own `color` (an SVG alpha mask over a coloured rect - see `ColoredBadge` in `index.tsx`), because
+ * there are now more colours in play than a fixed own/foreign/monster split can name - one per
+ * declared attitude, not three. A single ink shape, any colour, is all either file needs to be.
  */
 export const BADGE_KEYS = [
   "settlement-house",
   "settlement-keep",
-  "guard-own",
-  "guard-foreign",
+  "guard",
   "monster",
   "shaft",
   "lair",
   "ship",
-  "unit-own",
-  "unit-foreign",
-  "unit-monster"
+  "unit"
 ] as const;
 
 export type BadgeKey = (typeof BADGE_KEYS)[number];
@@ -79,17 +82,13 @@ export const BADGE_SPECS: Record<BadgeKey, BadgeSpec> = {
     size: 34,
     description: "A city's settlement - the one tier that gets its own icon rather than a repeat."
   },
-  "guard-own": {
-    key: "guard-own",
-    file: "guard-own.svg",
+  guard: {
+    key: "guard",
+    file: "guard.svg",
     size: 20,
-    description: "The guard banner when the hex's guard is this faction's own."
-  },
-  "guard-foreign": {
-    key: "guard-foreign",
-    file: "guard-foreign.svg",
-    size: 20,
-    description: "The guard banner when the hex's guard belongs to somebody else."
+    description:
+      "The guard banner for whichever faction holds the hex - any single ink colour; tinted at " +
+      "paint time to that faction's own colour, own units first if they are the one guarding."
   },
   monster: {
     key: "monster",
@@ -115,25 +114,14 @@ export const BADGE_SPECS: Record<BadgeKey, BadgeSpec> = {
     size: 22,
     description: "A harbour with something afloat in it."
   },
-  "unit-own": {
-    key: "unit-own",
-    file: "unit-own.svg",
+  unit: {
+    key: "unit",
+    file: "unit.svg",
     size: 12,
     description:
-      "One of the south-edge unit-group shields, for this faction's own units. Pre-coloured by " +
-      "the file itself - see the colour note in the brief - rather than tinted in code."
-  },
-  "unit-foreign": {
-    key: "unit-foreign",
-    file: "unit-foreign.svg",
-    size: 12,
-    description: "The same shield, pre-coloured for another faction's units."
-  },
-  "unit-monster": {
-    key: "unit-monster",
-    file: "unit-monster.svg",
-    size: 12,
-    description: "The same shield again, pre-coloured for a monster faction."
+      "One of the south-edge unit-group shields, one per faction present - any single ink colour; " +
+      "tinted at paint time to each faction's own colour (own units, or the attitude declared " +
+      "toward whoever else is standing there)."
   }
 };
 
@@ -166,21 +154,31 @@ export function nameLift(tier: SettlementTier | null): number {
   return tier === "city" ? -26 : -15;
 }
 
-export type Shield = { group: "own" | "foreign" | "monster"; count: number; x: number };
+export type Shield = { key: string; count: number; x: number; color: string };
 
-/** Identical partition to Cartographer's Table's `shieldRow` - see its own doc comment. */
-export function shieldRow(units: { own: number; foreign: number; monster: number }): Shield[] {
-  const groups: Array<{ group: Shield["group"]; count: number }> = [
-    { group: "own", count: units.own },
-    { group: "foreign", count: units.foreign - units.monster },
-    { group: "monster", count: units.monster }
-  ];
+/**
+ * One shield per faction present, ordered exactly as `unitsByFactionOf` (`hexView.ts`) already
+ * settled - own first, then everyone else in the order their first unit was seen - spaced evenly
+ * either side of centre. Each shield carries its own group's colour straight through; this
+ * function only lays them out, the way Cartographer's Table's own `shieldRow` only ever laid out
+ * the fixed own/foreign/monster three it drew.
+ */
+export function shieldRow(groups: readonly FactionUnitGroup[]): Shield[] {
   const present = groups.filter((group) => group.count > 0);
 
   return present.map((group, index) => ({
-    ...group,
+    key: group.factionId,
+    count: group.count,
+    color: group.color,
     x: (index - (present.length - 1) / 2) * SHIELD_PITCH
   }));
+}
+
+/** Whichever faction group is guarding, own first - the same priority `guardOf` (`hexView.ts`)
+ *  already gives own guards over anyone else's, since only one guard banner has an anchor to sit
+ *  at. `null` when nobody in the hex is on guard at all. */
+export function guardingGroup(groups: readonly FactionUnitGroup[]): FactionUnitGroup | null {
+  return groups.find((group) => group.onGuard) ?? null;
 }
 
 export function workshopAnchors(buildings: number): Array<{ x: number; y: number }> {

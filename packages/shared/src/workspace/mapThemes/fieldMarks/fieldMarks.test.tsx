@@ -1,7 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { CONGESTED_CENTRE } from "../congestedFixture";
-import { allBadges, buildHexViews, type HexView, type HexViewOptions } from "../hexView";
+import {
+  allBadges,
+  buildHexViews,
+  type FactionUnitGroup,
+  type HexView,
+  type HexViewOptions
+} from "../hexView";
 import { badgeHref } from "./badges";
 import { fieldMarks } from "./index";
 
@@ -24,10 +30,24 @@ function marks(views: HexView[]): string {
   );
 }
 
+function group(overrides: Partial<FactionUnitGroup> = {}): FactionUnitGroup {
+  return {
+    factionId: "95",
+    factionName: "Borg TNG",
+    own: false,
+    monster: false,
+    count: 1,
+    onGuard: false,
+    color: "var(--color-unit-foreign)",
+    ...overrides
+  };
+}
+
 /** Everything absent, so a test can turn on exactly the mark it is about. */
 const BARE: Partial<HexView> = {
   settlement: null,
   units: { own: 0, foreign: 0, monster: 0 },
+  unitsByFaction: [],
   guard: null,
   ships: 0,
   buildings: 0,
@@ -48,16 +68,25 @@ describe("fieldMarks.MarkLayer", () => {
   it("draws nothing when a hex holds none of the marks this theme places", () => {
     const svg = marks([viewWith(BARE)]);
     expect(svg).not.toContain("<image");
+    expect(svg).not.toContain("<rect");
   });
 
-  it("draws the own-guard badge only when the guard is this faction's own", () => {
-    const own = marks([viewWith({ ...BARE, guard: "own" })]);
-    expect(own).toContain(`href="${badgeHref("guard-own")}"`);
-    expect(own).not.toContain(`href="${badgeHref("guard-foreign")}"`);
+  it("draws one guard badge, tinted the guarding group's own colour", () => {
+    const own = marks([
+      viewWith({ ...BARE, unitsByFaction: [group({ factionId: "own", own: true, onGuard: true, color: "var(--color-unit-own)" })] })
+    ]);
+    expect(own).toContain('data-badge="guard"');
+    expect(own).toContain('fill="var(--color-unit-own)"');
 
-    const foreign = marks([viewWith({ ...BARE, guard: "foreign" })]);
-    expect(foreign).toContain(`href="${badgeHref("guard-foreign")}"`);
-    expect(foreign).not.toContain(`href="${badgeHref("guard-own")}"`);
+    const hostile = marks([
+      viewWith({ ...BARE, unitsByFaction: [group({ onGuard: true, color: "var(--color-attitude-hostile)" })] })
+    ]);
+    expect(hostile).toContain('fill="var(--color-attitude-hostile)"');
+  });
+
+  it("draws no guard badge at all when nobody in the hex is on guard", () => {
+    const svg = marks([viewWith({ ...BARE, unitsByFaction: [group({ onGuard: false })] })]);
+    expect(svg).not.toContain('data-badge="guard"');
   });
 
   it("draws the monster badge only when a monster is actually present", () => {
@@ -99,15 +128,30 @@ describe("fieldMarks.MarkLayer", () => {
     expect(city).not.toContain(`href="${badgeHref("settlement-house")}"`);
   });
 
-  it("gives each present unit group its own pre-coloured badge and count label", () => {
-    const svg = marks([viewWith({ ...BARE, units: { own: 5, foreign: 3, monster: 1 } })]);
-    expect(svg).toContain(`href="${badgeHref("unit-own")}"`);
-    expect(svg).toContain(`href="${badgeHref("unit-foreign")}"`);
-    expect(svg).toContain(`href="${badgeHref("unit-monster")}"`);
-    // Foreign the report gave (3) less the monster already inside it (1): see shieldRow.
+  it("gives each present faction its own tinted shield and count label", () => {
+    const svg = marks([
+      viewWith({
+        ...BARE,
+        unitsByFaction: [
+          group({ factionId: "own", own: true, count: 5, color: "var(--color-unit-own)" }),
+          group({ factionId: "95", count: 2, color: "var(--color-attitude-hostile)" }),
+          group({ factionId: "23", count: 1, color: "var(--color-attitude-ally)" })
+        ]
+      })
+    ]);
+    const shields = [...svg.matchAll(/data-badge="unit"/g)];
+    expect(shields).toHaveLength(3);
+    expect(svg).toContain('fill="var(--color-unit-own)"');
+    expect(svg).toContain('fill="var(--color-attitude-hostile)"');
+    expect(svg).toContain('fill="var(--color-attitude-ally)"');
     expect(svg).toContain(">5<");
     expect(svg).toContain(">2<");
     expect(svg).toContain(">1<");
+  });
+
+  it("draws no shield at all for a faction with nothing present", () => {
+    const svg = marks([viewWith({ ...BARE, unitsByFaction: [group({ count: 0 })] })]);
+    expect(svg).not.toContain('data-badge="unit"');
   });
 
   it("bands buildings into workshop badges, reusing the settlement-house file", () => {

@@ -13,6 +13,7 @@
  * than clutter.
  */
 
+import { useId } from "react";
 import { HEX_RADIUS } from "../../mapViewport";
 import { HEX_POINTS } from "../geometry";
 import type { HexView } from "../hexView";
@@ -22,6 +23,7 @@ import {
   ANCHORS,
   badgeHref,
   BADGE_SPECS,
+  guardingGroup,
   housePositions,
   keepOf,
   MOCKUP_RADIUS,
@@ -175,6 +177,65 @@ function Badge({
   );
 }
 
+/**
+ * `Badge`'s masked sibling: the same external file, but tinted to an arbitrary colour at paint
+ * time instead of drawn in whatever colour the file itself happens to carry.
+ *
+ * An `<image>` loaded this way is opaque to CSS - a browser will not let a colour rule reach
+ * inside a file referenced by `href`, which is exactly why the five allegiance-coloured files an
+ * earlier version of this theme needed existed at all (see `badges.ts`'s own note on why `unit`
+ * and `guard` are single files now instead). The way around that without giving up external files
+ * entirely: an SVG `<mask>` with `mask-type: alpha` reads only the image's *shape* (opaque pixels
+ * show through, transparent ones do not, regardless of what colour the opaque ones were drawn in),
+ * over a plain `<rect>` carrying the actual colour - the image becomes a stencil, not a picture.
+ *
+ * `mask-type: alpha` is set via `style`, not the bare `mask-type` attribute some renderers accept
+ * without it: a Chromium or WebKit engine (Tauri's own webview, and most desktop browsers) reads
+ * either, but only the `style` form is dependable everywhere this theme is likely to run. Older
+ * Firefox releases do not implement it at all, and would show the badge as fully solid instead -
+ * a real gap, not silently wrong, just not the shape it should be.
+ */
+function ColoredBadge({
+  badgeKey,
+  at: anchor,
+  color,
+  scale = 1
+}: {
+  badgeKey: BadgeKey;
+  at: { x: number; y: number };
+  color: string;
+  scale?: number;
+}) {
+  const maskId = useId();
+  const size = BADGE_SPECS[badgeKey].size * scale;
+  const half = size / 2;
+  return (
+    <g transform={at(anchor)}>
+      <mask id={maskId} maskUnits="userSpaceOnUse" style={{ maskType: "alpha" }}>
+        <image
+          href={badgeHref(badgeKey)}
+          x={-half}
+          y={-half}
+          width={size}
+          height={size}
+          preserveAspectRatio="xMidYMid meet"
+        />
+      </mask>
+      <rect
+        className="fm-badge"
+        data-badge={badgeKey}
+        x={-half}
+        y={-half}
+        width={size}
+        height={size}
+        fill={color}
+        mask={`url(#${maskId})`}
+      />
+    </g>
+  );
+}
+
+
 function Settlement({ view }: { view: HexView }) {
   const settlement = view.settlement;
   if (!settlement) {
@@ -197,13 +258,12 @@ function MarkLayer({ views }: LayerProps) {
   return (
     <g pointerEvents="none">
       {views.map((view) => {
-        const shields = shieldRow(view.units);
+        const shields = shieldRow(view.unitsByFaction);
+        const guarding = guardingGroup(view.unitsByFaction);
         return (
           <g key={view.key} transform={at(view.at)}>
             <g transform={`scale(${SCALE})`}>
-              {view.guard && (
-                <Badge badgeKey={view.guard === "own" ? "guard-own" : "guard-foreign"} at={ANCHORS.guard} />
-              )}
+              {guarding && <ColoredBadge badgeKey="guard" color={guarding.color} at={ANCHORS.guard} />}
 
               {view.units.monster > 0 && <Badge badgeKey="monster" at={ANCHORS.monsters} />}
 
@@ -221,15 +281,10 @@ function MarkLayer({ views }: LayerProps) {
               <Settlement view={view} />
 
               {shields.map((shield) => (
-                <Badge
-                  key={shield.group}
-                  badgeKey={
-                    shield.group === "own"
-                      ? "unit-own"
-                      : shield.group === "foreign"
-                        ? "unit-foreign"
-                        : "unit-monster"
-                  }
+                <ColoredBadge
+                  key={shield.key}
+                  badgeKey="unit"
+                  color={shield.color}
                   at={{ x: shield.x, y: ANCHORS.shields.y }}
                 />
               ))}
@@ -247,7 +302,7 @@ function MarkLayer({ views }: LayerProps) {
             )}
             {shields.map((shield) => (
               <text
-                key={shield.group}
+                key={shield.key}
                 className="fm-label fm-count"
                 x={shield.x * SCALE}
                 y={(ANCHORS.shields.y + SHIELD_COUNT_DROP) * SCALE}

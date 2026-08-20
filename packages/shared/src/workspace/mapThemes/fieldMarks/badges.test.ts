@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import type { FactionUnitGroup } from "../hexView";
 import {
   BADGE_KEYS,
   BADGE_SPECS,
   badgeHref,
+  guardingGroup,
   housePositions,
   keepOf,
   nameLift,
@@ -31,7 +33,8 @@ describe("BADGE_SPECS", () => {
 describe("badgeHref", () => {
   it("points into the badges directory", () => {
     expect(badgeHref("monster")).toBe("/badges/monster.svg");
-    expect(badgeHref("guard-own")).toBe("/badges/guard-own.svg");
+    expect(badgeHref("guard")).toBe("/badges/guard.svg");
+    expect(badgeHref("unit")).toBe("/badges/unit.svg");
   });
 });
 
@@ -86,21 +89,65 @@ describe("nameLift", () => {
   });
 });
 
+function group(overrides: Partial<FactionUnitGroup> = {}): FactionUnitGroup {
+  return {
+    factionId: "95",
+    factionName: "Borg TNG",
+    own: false,
+    monster: false,
+    count: 1,
+    onGuard: false,
+    color: "var(--color-unit-foreign)",
+    ...overrides
+  };
+}
+
 describe("shieldRow", () => {
   it("carries only the groups actually present, centred on the anchor", () => {
-    const shields = shieldRow({ own: 3, foreign: 0, monster: 0 });
-    expect(shields).toEqual([{ group: "own", count: 3, x: 0 }]);
+    const shields = shieldRow([group({ factionId: "own", own: true, count: 3 })]);
+    expect(shields).toEqual([{ key: "own", count: 3, x: 0, color: group().color }]);
   });
 
-  it("subtracts monsters out of the foreign tally rather than double-counting them", () => {
-    const shields = shieldRow({ own: 0, foreign: 5, monster: 2 });
-    const foreign = shields.find((shield) => shield.group === "foreign");
-    expect(foreign?.count).toBe(3);
+  it("drops a group with nothing in it rather than drawing an empty shield", () => {
+    const shields = shieldRow([
+      group({ factionId: "own", own: true, count: 0 }),
+      group({ factionId: "95", count: 3 })
+    ]);
+    expect(shields).toEqual([{ key: "95", count: 3, x: 0, color: group().color }]);
   });
 
-  it("spaces every present group evenly around the centre", () => {
-    const shields = shieldRow({ own: 1, foreign: 3, monster: 1 });
+  it("carries each group's own colour through untouched", () => {
+    const shields = shieldRow([group({ factionId: "23", color: "var(--color-attitude-hostile)" })]);
+    expect(shields[0].color).toBe("var(--color-attitude-hostile)");
+  });
+
+  it("spaces every present group evenly around the centre, in the order given", () => {
+    const shields = shieldRow([
+      group({ factionId: "own", own: true }),
+      group({ factionId: "95" }),
+      group({ factionId: "23" })
+    ]);
     expect(shields.map((shield) => shield.x)).toEqual([-14, 0, 14]);
+    expect(shields.map((shield) => shield.key)).toEqual(["own", "95", "23"]);
+  });
+});
+
+describe("guardingGroup", () => {
+  it("is null when nobody in the hex is on guard", () => {
+    expect(guardingGroup([group({ onGuard: false })])).toBeNull();
+  });
+
+  it("finds the guarding group among others that are not", () => {
+    const guarding = group({ factionId: "95", onGuard: true });
+    expect(guardingGroup([group({ factionId: "23", onGuard: false }), guarding])).toBe(guarding);
+  });
+
+  it("picks the own group first when unitsByFactionOf has already put it first", () => {
+    // guardingGroup does not re-sort - it trusts the order it is given, the same order
+    // unitsByFactionOf (hexView.ts) already puts own ahead of everyone else in.
+    const own = group({ factionId: "own", own: true, onGuard: true });
+    const foreign = group({ factionId: "95", onGuard: true });
+    expect(guardingGroup([own, foreign])).toBe(own);
   });
 });
 
